@@ -1,0 +1,72 @@
+# Desktop Assistant: backend and agent layer
+
+A local-first assistant backend. All data stays on your machine; the only
+network traffic will be calls to the LLM provider (from M5 on).
+
+## Setup (Windows, PowerShell)
+
+Needs Python 3.12 and git.
+
+```powershell
+git clone <repo-url> desktop-assistant
+cd desktop-assistant
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+pip install -r requirements.txt
+pip install -e .                      # makes the `assistant` package and command available
+Copy-Item .env.example .env           # then put your own values in .env
+assistant check                       # validates settings and shows the effective values
+```
+
+## Configuration
+
+Every setting can come from five places. **A higher number wins.**
+
+| # | Source | Example | Use it for |
+|---|--------|---------|------------|
+| 1 | Defaults in `src/assistant/config.py` | | sensible starting values |
+| 2 | `<data folder>/config.json` | `{"log_level": "DEBUG"}` | everyday changes; what `assistant config-set` edits |
+| 3 | `.env` in the folder you run from | `DA_ANTHROPIC_API_KEY=...` | secrets and machine setup (never committed) |
+| 4 | Environment variables | `$env:DA_LOG_LEVEL="DEBUG"` | one terminal session |
+| 5 | `--set KEY=VALUE` | `assistant --set log_level=DEBUG check` | one command only |
+
+The only exception is `data_dir`. It cannot be set in `config.json`, because that file lives inside the data folder.
+
+| Setting | Default | Changes while running? |
+|---------|---------|-------------------|
+| `data_dir` | `%LOCALAPPDATA%\DesktopAssistant` | no: restart |
+| `seed_dir` | `C:\Users\gramella\Downloads\assignment\assignment\seed-data` | no: restart |
+| `host`, `port` | `127.0.0.1`, `8765` | no: restart |
+| `anthropic_api_key`, `api_token` | none | no: restart |
+| `log_level` | `INFO` | **yes** |
+| `retention_days` | `365` | **yes** |
+| `default_model` | `claude-sonnet-5-5` | **yes** |
+| `timezone` | `Asia/Kolkata` | **yes** |
+
+Environment variable names are the setting name in capitals with a `DA_` prefix, for example `DA_RETENTION_DAYS`.
+
+**Live changes.** When `config.json` changes, a running app picks up the "yes" settings the next time it reads its settings. Other changed settings are reported in the log as "needs a restart". If the edited file is invalid, the app keeps its old settings and logs the error.
+
+**Moving your data.** Copy the data folder anywhere (for example, an external drive), then set `DA_DATA_DIR` in `.env` to the new location. Everything inside uses relative paths.
+
+## Where things are
+
+```powershell
+assistant where
+```
+
+- `logs/assistant.log`: one JSON object per line, with secrets removed. The console shows the same entries in readable form.
+- `runs/YYYY-MM-DD/<time>_<name>_<run_id>.jsonl`: the observability records. There is one file per run (a command, and later one API request, job or agent run). Every line has `ts`, `run_id`, `event`, `status`, `duration_ms`, `cost_usd` and `details`. Log lines carry the same `run_id`, so you can go from a log line to its run file.
+
+## Tests and demo
+
+```powershell
+pytest                          # runs offline and never reads your .env or your data
+python scripts/demo_m1.py       # M1 walkthrough in a throw-away data folder
+```
+
+Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
+
+## Project documents
+
+`docs/`: a plan and a design note per milestone, plus `gap-log.md`.
