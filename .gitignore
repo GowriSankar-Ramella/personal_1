@@ -1,0 +1,27 @@
+# Python build/runtime junk
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Virtual environment
+.venv/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Local user data (in case someone points DA_DATA_DIR inside the project)
+data/
+runs/
+logs/
+*.db
+*.sqlite3
+chroma/
+
+# Seed data stays outside the repo
+seed-data/
+
+# Editor
+.vscode/
