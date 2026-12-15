@@ -10,6 +10,9 @@ input, e.g. {"event": "task.completed", "at": "...", "record": {...}}.
 Rules:
   - Only AFTER the change is saved (a failed save tells nobody).
   - In the background, so a slow script never slows the API down.
+  - One at a time, in the order the changes happened (a script never hears
+    "completed" before "created", and two copies of it never run at once).
+    Each run has a timeout, so one stuck script cannot block the rest for long.
   - No shell: the command list is run as-is.
   - Every delivery (ok / failed / timeout) is stored and can be listed (stretch:
     "see what each local script has been told").
@@ -42,7 +45,7 @@ class HookRunner:
     def __init__(self, engine, get_settings):
         self.engine = engine
         self.get_settings = get_settings          # a function: hooks are reloadable settings
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="hook")
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hook")   # 1 = in order
         self._pending: list[Future] = []
 
     def dispatch(self, changes: list[Change]) -> None:
