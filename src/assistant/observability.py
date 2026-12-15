@@ -94,10 +94,18 @@ class Observer:
             raise
         self.record(event, status="ok", duration_ms=_ms_since(start), details=details)
 
+    def detached_run(self, name: str) -> Run | None:
+        """A run used WITHOUT `with obs.run(...)`, for work that outlives one call stack,
+        e.g. a streamed answer the client may cut off at any moment. Use record_to(run, ...)."""
+        return Run(name, self.runs_dir) if self.runs_dir is not None else None
+
     def record(self, event: str, status: str = "ok", duration_ms: float | None = None,
                cost_usd: float | None = None, details: dict | None = None) -> None:
-        """Write one entry. Never raises: observability must not break the app."""
-        run = _current_run.get()
+        """Write one entry to the current run. Never raises: observability must not break the app."""
+        self.record_to(_current_run.get(), event, status, duration_ms, cost_usd, details)
+
+    def record_to(self, run: Run | None, event: str, status: str = "ok", duration_ms: float | None = None,
+                  cost_usd: float | None = None, details: dict | None = None) -> None:
         if run is None or self.runs_dir is None:
             return  # nothing to attach to; callers should be inside obs.run(...)
         entry = {
