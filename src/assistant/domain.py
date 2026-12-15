@@ -166,11 +166,18 @@ class Message(Record):
     conversation_id: str
     role: str = Field(pattern="^(user|assistant|system)$")
     content: str = Field(max_length=200_000)
+    # M5: for answers, which model wrote it and why, its cost, what the assistant
+    # changed, and the prompt version. Older messages simply have {}.
+    meta: dict = {}
 
 
 class Conversation(Record):
     SCHEMA_VERSION = 1
     title: str = Field("Untitled conversation", max_length=500)
+    # M5 (new fields have defaults, so data saved before M5 still opens unchanged):
+    assistant: str = "general"                 # which assistant this conversation is with
+    summary: str = ""                          # short version of the older messages...
+    summary_upto: AwareDatetime | None = None  # ...covering every message up to this time
 
 
 class Workflow(Record):

@@ -17,7 +17,8 @@ _PATTERNS = [
 _known_secrets: set[str] = set()
 
 # Field names whose VALUE must never be stored, e.g. {"api_key": "..."}.
-SENSITIVE_KEY = re.compile(r"(?i)(key|token|password|secret|authorization)")
+# "tokens" (plural) is a count of model tokens, e.g. "input_tokens": 1200, so it stays visible.
+SENSITIVE_KEY = re.compile(r"(?i)(key|token(?!s)|password|secret|authorization)")
 
 MASK = "[REDACTED]"
 

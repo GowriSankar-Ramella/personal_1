@@ -93,6 +93,9 @@ class EventRow(RecordColumns, Base):
 class ConversationRow(RecordColumns, Base):
     __tablename__ = "conversations"
     title: Mapped[str] = mapped_column(String(500), nullable=False)
+    assistant: Mapped[str] = mapped_column(String(40), nullable=False, default="general")   # added in 0005
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")                  # added in 0005
+    summary_upto: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)       # added in 0005
 
 
 class MessageRow(RecordColumns, Base):
@@ -101,6 +104,7 @@ class MessageRow(RecordColumns, Base):
         ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True)
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)                  # added in 0005
 
 
 class WorkflowRow(RecordColumns, Base):
@@ -230,3 +234,48 @@ class DataVersionRow(Base):
 
 # Note: the full-text index ("search_index", an FTS5 virtual table) is created
 # in migration 0001 with raw SQL, because SQLAlchemy has no FTS5 table type.
+
+
+class LlmModelRow(Base):
+    """The model catalog: what can be used, from which provider, at what price."""
+    __tablename__ = "llm_models"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)          # the provider's model id
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    input_per_mtok: Mapped[float] = mapped_column(Float, nullable=False)     # US$ per million input tokens
+    output_per_mtok: Mapped[float] = mapped_column(Float, nullable=False)    # US$ per million output tokens
+    tier: Mapped[int] = mapped_column(Integer, nullable=False, default=2)    # 1 small, 2 medium, 3 large
+    context_window: Mapped[int] = mapped_column(Integer, nullable=False, default=200_000)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class LlmCallRow(Base):
+    """One attempt to call a model: what went in, what came out, tokens, cost, and why this model.
+
+    A request that needed a retry or a fallback has several rows with the same request_id.
+    """
+    __tablename__ = "llm_calls"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+    request_id: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False)            # 1, 2, ... within the request
+    assistant: Mapped[str] = mapped_column(String(40), nullable=False)       # or "summarizer", "eval"
+    conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")    # why this model was used
+    status: Mapped[str] = mapped_column(String(16), nullable=False)          # ok / error / stopped
+    error_kind: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    estimated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # tokens guessed (stopped stream)
+    cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    duration_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    prompt_version: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    input_text: Mapped[str] = mapped_column(Text, nullable=False, default="")     # redacted
+    output_text: Mapped[str] = mapped_column(Text, nullable=False, default="")    # redacted
+    meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)        # what the context was made of

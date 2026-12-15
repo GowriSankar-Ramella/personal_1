@@ -46,7 +46,10 @@ RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "de
               "workspaces", "include_hidden_files", "rate_limit_per_minute", "max_request_bytes",
               "max_file_bytes", "hooks", "max_background_jobs", "job_max_attempts",
               "job_retry_base_seconds", "job_retry_max_seconds", "paused_job_kinds",
-              "missed_grace_minutes", "max_upload_bytes"}
+              "missed_grace_minutes", "max_upload_bytes", "llm_max_retries", "llm_retry_wait_seconds",
+              "llm_timeout_seconds", "llm_retry_on", "llm_fallback_on", "llm_fallback_models",
+              "llm_max_output_tokens", "llm_context_messages", "llm_max_steps", "assistant_models",
+              "assistant_styles"}
 
 # What local scripts can subscribe to (see hooks.py). "*" means everything.
 HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened", "task.deleted",
@@ -55,7 +58,16 @@ HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened"
 
 # The kinds of background job (see jobs.py and job_handlers.py).
 JOB_KINDS = {"hook.deliver", "reminder", "daily_briefing", "event_alerts", "retention",
-             "import.seed", "upload.check"}
+             "import.seed", "upload.check", "conversation.summarize"}
+
+# The assistants (M5). See assistant/agents/.
+ASSISTANTS = {"general", "personal", "calendar", "tasks"}
+
+# How a model call can fail (see llm/errors.py). Used to choose what is retried
+# on the same model and what moves on to the next model.
+LLM_ERROR_KINDS = {"timeout", "rate_limited", "overloaded", "server_error", "connection",
+                   "credit_exhausted", "auth", "model_not_found", "invalid_request", "bad_output",
+                   "unknown"}
 
 
 class HookConfig(BaseModel):
@@ -121,6 +133,20 @@ class Settings(BaseSettings):
     paused_job_kinds: list[str] = []                      # e.g. ["import.seed"]: queued, but not started
     missed_grace_minutes: int = Field(10, ge=1, le=1440)  # later than this counts as "missed"
     max_upload_bytes: int = Field(50_000_000, ge=1024)
+    # Model calls (M5). default_model is above. All of these apply without a restart.
+    llm_max_retries: int = Field(2, ge=0, le=10)              # extra tries on the SAME model
+    llm_retry_wait_seconds: float = Field(1.0, ge=0, le=120)  # wait before the 1st retry; doubles each time
+    llm_timeout_seconds: float = Field(60.0, ge=1, le=600)    # one call slower than this counts as failed
+    llm_retry_on: list[str] = ["timeout", "rate_limited", "overloaded", "server_error", "connection",
+                               "bad_output"]
+    llm_fallback_on: list[str] = ["timeout", "rate_limited", "overloaded", "server_error", "connection",
+                                  "bad_output", "credit_exhausted", "auth", "model_not_found"]
+    llm_fallback_models: list[str] = ["claude-haiku-5-5"]     # tried in this order after the main model
+    llm_max_output_tokens: int = Field(8192, ge=256, le=64000)
+    llm_context_messages: int = Field(20, ge=2, le=500)       # recent messages sent; older ones are summarised
+    llm_max_steps: int = Field(8, ge=1, le=50)                # model <-> tool rounds in one answer
+    assistant_models: dict[str, str] = {}                     # e.g. {"tasks": "claude-haiku-5-5"}
+    assistant_styles: dict[str, str] = {}                     # e.g. {"*": "short answers"}; "*" = all
 
     # Set by load_settings() before building Settings (see settings_customise_sources).
     _config_file: ClassVar[Path | None] = None
@@ -167,6 +193,33 @@ class Settings(BaseSettings):
         unknown = set(value) - JOB_KINDS
         if unknown:
             raise ValueError(f"unknown job kind(s) {sorted(unknown)}; choose from {sorted(JOB_KINDS)}")
+        return value
+
+    @field_validator("llm_retry_on", "llm_fallback_on")
+    @classmethod
+    def _known_error_kinds(cls, value: list[str]) -> list[str]:
+        unknown = set(value) - LLM_ERROR_KINDS
+        if unknown:
+            raise ValueError(f"unknown failure kind(s) {sorted(unknown)}; choose from {sorted(LLM_ERROR_KINDS)}")
+        return value
+
+    @field_validator("assistant_models")
+    @classmethod
+    def _known_assistants(cls, value: dict[str, str]) -> dict[str, str]:
+        unknown = set(value) - ASSISTANTS
+        if unknown:
+            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(ASSISTANTS)}")
+        return value
+
+    @field_validator("assistant_styles")
+    @classmethod
+    def _known_style_targets(cls, value: dict[str, str]) -> dict[str, str]:
+        unknown = set(value) - ASSISTANTS - {"*"}
+        if unknown:
+            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; use one of {sorted(ASSISTANTS)} or '*'")
+        too_long = [k for k, v in value.items() if len(v) > 500]
+        if too_long:
+            raise ValueError(f"style for {too_long[0]} is longer than 500 characters")
         return value
 
     @model_validator(mode="after")

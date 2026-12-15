@@ -12,7 +12,8 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import delete, func, select
 
 from assistant.domain import utc_now
-from assistant.models import HistoryRow, HookDeliveryRow, IdempotencyRow, JobRow, MessageRow, UploadRow
+from assistant.models import (HistoryRow, HookDeliveryRow, IdempotencyRow, JobRow, LlmCallRow, MessageRow,
+                              UploadRow)
 from assistant.observability import obs
 from assistant.repository import NotFoundError
 
@@ -28,6 +29,7 @@ RULES = [
     "The record of what local scripts (hooks) were told is kept for {runs_keep_days} days.",
     "Finished background jobs (done, gave up, cancelled, dropped) are listed for {runs_keep_days} days.",
     "Uploads that were never finished are thrown away after 1 day.",
+    "The record of model calls (text sent and received, tokens, cost) is kept for {retention_days} days.",
 ]
 IDEMPOTENCY_KEEP = timedelta(days=1)
 UNFINISHED_UPLOAD_KEEP = timedelta(days=1)
@@ -126,6 +128,7 @@ def apply(store, settings, now: datetime | None = None) -> RetentionReport:
             store.session.delete(upload)
         store.session.execute(delete(UploadRow).where(UploadRow.status != "receiving",
                                                       UploadRow.updated_at < activity_cutoff))
+        store.session.execute(delete(LlmCallRow).where(LlmCallRow.at < keep_cutoff))
     return report
 
 
