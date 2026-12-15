@@ -9,7 +9,10 @@
   retention             show the data-keeping rules and what would be removed
   retention --apply     remove it
   seed-import           load the seed data folder (seed_dir) into the database
-  serve                 start the local API on 127.0.0.1 (docs at /docs)
+  serve                 start the local API on 127.0.0.1 (docs at /docs), with the
+                        scheduler and background worker
+  jobs [--status S]     list background jobs and why they wait, died or were dropped
+  jobs retry|cancel ID  give a dead job another go / stop a job
   new-token             print a random API token to put in .env
 
 Any command accepts --set KEY=VALUE to override a setting for this run only.
@@ -144,6 +147,25 @@ def cmd_seed_import(manager) -> int:
     return 0
 
 
+def cmd_jobs(manager, action: str | None, job_id: int | None, status: str | None) -> int:
+    from assistant.services import AppContext
+    ctx = AppContext(manager, db.init_db(manager.current))
+    if action in ("retry", "cancel"):
+        if job_id is None:
+            raise SettingsError(f"jobs {action} needs a job id, e.g. `assistant jobs {action} 12`")
+        job = ctx.queue.retry(job_id) if action == "retry" else ctx.queue.cancel(job_id)
+        print(f"Job {job['id']} ({job['kind']}) is now {job['status']}.")
+        return 0
+    jobs = ctx.queue.list(status=status, limit=50)
+    if not jobs:
+        print("No jobs.")
+    for job in jobs:
+        when = (job["finished_at"] or job["run_at"]).strftime("%Y-%m-%d %H:%M")
+        print(f"#{job['id']:<5} {job['kind']:<15} {job['status']:<9} {when} UTC  attempts {job['attempts']}"
+              + (f"\n       {job['reason']}" if job["reason"] else ""))
+    return 0
+
+
 def cmd_serve(manager) -> int:
     import uvicorn
 
@@ -183,7 +205,11 @@ def main(argv: list[str] | None = None) -> int:
     p_ret.add_argument("--apply", action="store_true", help="really remove it")
     p_ret.add_argument("--days-ahead", type=int, default=0, help="show what expires within N days")
     sub.add_parser("seed-import", help="load the seed data folder into the database")
-    sub.add_parser("serve", help="start the local API")
+    sub.add_parser("serve", help="start the local API, scheduler and background worker")
+    p_jobs = sub.add_parser("jobs", help="background jobs: list, retry, cancel")
+    p_jobs.add_argument("action", nargs="?", choices=["list", "retry", "cancel"], default="list")
+    p_jobs.add_argument("job_id", nargs="?", type=int)
+    p_jobs.add_argument("--status", choices=["queued", "running", "done", "dead", "cancelled", "dropped"])
     sub.add_parser("new-token", help="print a random API token for .env")
     args = parser.parse_args(argv)
 
@@ -208,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
                 return cmd_search(manager, args.words, args.kind)
             if args.command == "retention":
                 return cmd_retention(manager, args.apply, args.days_ahead)
+            if args.command == "jobs":
+                return cmd_jobs(manager, args.action, args.job_id, args.status)
             return cmd_seed_import(manager)
     except (SettingsError, DataError, FileNotFoundError, ValueError) as err:
         print(err, file=sys.stderr)  # a clear message, no traceback

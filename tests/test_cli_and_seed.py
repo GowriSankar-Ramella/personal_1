@@ -69,3 +69,11 @@ def test_real_seed_profile_and_snippets_are_readable():
         json.loads((REAL_SEED / "profile" / name).read_text(encoding="utf-8"))
     for line in (REAL_SEED / "samples" / "text-snippets-mixed.txt").read_text(encoding="utf-8").splitlines():
         assert Note.model_validate_json(Note(title="s", body=line).model_dump_json()).body == line
+
+
+def test_jobs_command_lists_and_retries(isolated, capsys):
+    from assistant.cli import main
+    assert main(["jobs"]) == 0
+    assert "No jobs." in capsys.readouterr().out
+    assert main(["jobs", "retry", "999"]) == 2                    # clear message, no traceback
+    assert "no job 999" in capsys.readouterr().err
