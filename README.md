@@ -44,6 +44,11 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `runs_keep_days` | `30` | **yes** |
 | `default_model` | `claude-sonnet-5-5` | **yes** |
 | `timezone` | `Asia/Kolkata` | **yes** |
+| `workspaces` | none | **yes** (edit `config.json`; not through the API) |
+| `include_hidden_files` | `false` | **yes** |
+| `rate_limit_per_minute` | `300` | **yes** |
+| `max_request_bytes`, `max_file_bytes` | `1000000`, `5000000` | **yes** |
+| `hooks` | none | **yes** (edit `config.json`; not through the API) |
 
 Environment variable names are the setting name in capitals with a `DA_` prefix, for example `DA_RETENTION_DAYS`.
 
@@ -78,12 +83,40 @@ assistant db downgrade 0001_initial      # go back one structure version (backup
 
 **Two edits at once.** Every change says which version it was based on. If the other edit touched different fields, both are kept. If it touched the same field, the later one is refused with a conflict, so nothing is silently overwritten.
 
+## The local API (M3)
+
+```powershell
+assistant new-token            # paste the printed DA_API_TOKEN=... line into .env
+assistant serve                # http://127.0.0.1:8765 - try it at http://127.0.0.1:8765/docs ("Authorize" with your token)
+```
+
+- **Only this machine can connect.** The API listens on 127.0.0.1, every `/api` request needs the token, and the Host header must be a local name. Someone on the same cafe wifi can't reach it.
+- **Versions.** `/api/v2` is current. `/api/v1` still works but is deprecated: its responses carry `Deprecation` and `Sunset` headers.
+- **Changing something.** Send `If-Match: "<version>"` (from the `ETag` header). An out-of-date copy gets `409 conflict`.
+- **Retrying safely.** Add `Idempotency-Key: <unique id>` to writes; sending the same request again won't do it twice.
+- **Errors** always look like `{"error": {"code", "message", "run_id", "details"}}`. The `run_id` matches the request's file in `runs/`.
+
+Let the assistant use your files by naming workspaces in `config.json`:
+
+```json
+{
+  "workspaces": {"work": "C:/Users/you/Documents/work"},
+  "hooks": {"done-logger": {"events": ["task.completed"],
+                            "command": ["python", "C:/scripts/on_done.py"]}}
+}
+```
+
+File endpoints take a workspace name and a path inside it (`GET /api/v2/files/work/content?path=drafts/a.md`). Anything outside, such as `../`, full paths or links that point out, gets `404 path_not_available`. Hidden files are off unless `include_hidden_files` is true. Hooks receive the change as JSON on stdin after it is saved. `GET /api/v2/hooks/deliveries` shows what each script was told.
+
+Repeating events use iCalendar rules (`"rrule": "FREQ=WEEKLY;BYDAY=MO"`) and keep their local time across clock changes. Use `/events/{id}/occurrences/move` or `/cancel` to change a single week, and `GET /api/v2/calendar?start=...&end=...` to read the expanded calendar.
+
 ## Tests and demo
 
 ```powershell
 pytest                          # runs offline and never reads your .env or your data
 python scripts/demo_m1.py       # M1 walkthrough in a throw-away data folder
 python scripts/demo_m2.py       # M2: import, search, history/restore, merge/conflict, trash, retention
+python scripts/demo_m3.py       # M3: token, retries, boundary, stale tab, hooks, repeats + clock change, v1/v2, rate limit
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
