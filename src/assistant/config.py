@@ -11,16 +11,19 @@ Exception: data_dir cannot come from config.json, because config.json lives
 inside data_dir. It comes from sources 1, 3, 4 or 5 only.
 """
 import difflib
+import ipaddress
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Callable, ClassVar, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, JsonConfigSettingsSource, SettingsConfigDict
 
+from assistant.boundary import is_within
 from assistant.redaction import SENSITIVE_KEY, register_secret
 
 log = logging.getLogger("assistant.config")
@@ -39,7 +42,30 @@ def default_data_dir() -> Path:
 DEFAULT_SEED_DIR = Path(r"C:\Users\gramella\Downloads\assignment\assignment\seed-data")
 
 # Settings that may change while the app runs. Everything else needs a restart.
-RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "default_model", "timezone"}
+RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "default_model", "timezone",
+              "workspaces", "include_hidden_files", "rate_limit_per_minute", "max_request_bytes",
+              "max_file_bytes", "hooks"}
+
+# What local scripts can subscribe to (see hooks.py). "*" means everything.
+HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened", "task.deleted",
+               "task.restored", "event.created", "event.updated", "event.deleted", "event.restored", "*"}
+
+
+class HookConfig(BaseModel):
+    """One local script to tell about changes, e.g.
+    {"events": ["task.completed"], "command": ["python", "C:/scripts/on_done.py"]}"""
+    model_config = ConfigDict(extra="forbid")
+    events: list[str] = Field(min_length=1)
+    command: list[str] = Field(min_length=1)        # program + arguments; never run through a shell
+    timeout_seconds: int = Field(10, ge=1, le=300)
+
+    @field_validator("events")
+    @classmethod
+    def _known_events(cls, value: list[str]) -> list[str]:
+        unknown = set(value) - HOOK_EVENTS
+        if unknown:
+            raise ValueError(f"unknown event(s) {sorted(unknown)}; choose from {sorted(HOOK_EVENTS)}")
+        return value
 
 
 class SettingsError(Exception):
@@ -73,6 +99,13 @@ class Settings(BaseSettings):
     runs_keep_days: int = Field(30, ge=1, le=3650)      # observability run folders
     default_model: str = Field("claude-sonnet-5-5", min_length=1)
     timezone: str = "Asia/Kolkata"
+    # The access boundary: name -> folder. File operations happen ONLY inside these.
+    workspaces: dict[str, Path] = {}
+    include_hidden_files: bool = False                   # files/folders starting with "."
+    rate_limit_per_minute: int = Field(300, ge=1, le=100_000)
+    max_request_bytes: int = Field(1_000_000, ge=1024)   # biggest request body the API accepts
+    max_file_bytes: int = Field(5_000_000, ge=1024)      # biggest file the API reads or writes
+    hooks: dict[str, HookConfig] = {}
 
     # Set by load_settings() before building Settings (see settings_customise_sources).
     _config_file: ClassVar[Path | None] = None
@@ -90,6 +123,36 @@ class Settings(BaseSettings):
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError("not a known time zone name, e.g. 'Asia/Kolkata' or 'Europe/London'")
         return value
+
+    @field_validator("host")
+    @classmethod
+    def _local_only(cls, value: str) -> str:
+        if value == "localhost":
+            return value
+        try:
+            if ipaddress.ip_address(value).is_loopback:
+                return value
+        except ValueError:
+            pass
+        raise ValueError("the API only listens on this machine: use 127.0.0.1, ::1 or localhost")
+
+    @field_validator("workspaces")
+    @classmethod
+    def _valid_workspaces(cls, value: dict[str, Path]) -> dict[str, Path]:
+        for name, path in value.items():
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name):
+                raise ValueError(f"workspace name '{name}' may only use letters, digits, '-' and '_'")
+            if not path.is_absolute():
+                raise ValueError(f"workspace '{name}' must be a full path, got '{path}'")
+        return value
+
+    @model_validator(mode="after")
+    def _workspaces_exclude_data_dir(self):
+        # The assistant's own database, logs and keys must never be reachable as "files".
+        for name, path in self.workspaces.items():
+            if is_within(self.data_dir, path) or is_within(path, self.data_dir):
+                raise ValueError(f"workspace '{name}' overlaps the assistant's data folder; choose another folder")
+        return self
 
     @classmethod
     def settings_customise_sources(cls, settings_cls, init_settings, env_settings,
