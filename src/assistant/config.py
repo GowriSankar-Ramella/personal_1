@@ -1,0 +1,293 @@
+"""Settings: several sources, a clear winner, clear errors, and safe hot reload.
+
+Priority, lowest to highest (a higher source wins):
+  1. defaults written in this file
+  2. <data_dir>/config.json      (the file a user or their own tool edits)
+  3. .env file                   (personal secrets and machine setup)
+  4. DA_* environment variables  (set by the shell, for this session)
+  5. --set KEY=VALUE overrides   (one command, one run)
+
+Exception: data_dir cannot come from config.json, because config.json lives
+inside data_dir. It comes from sources 1, 3, 4 or 5 only.
+"""
+import difflib
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Callable, ClassVar, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic_settings import BaseSettings, JsonConfigSettingsSource, SettingsConfigDict
+
+from assistant.redaction import SENSITIVE_KEY, register_secret
+
+log = logging.getLogger("assistant.config")
+
+
+def default_data_dir() -> Path:
+    """Where user data lives unless the user chooses another place."""
+    local_app_data = os.environ.get("LOCALAPPDATA")  # set on every Windows machine
+    if local_app_data:
+        return Path(local_app_data) / "DesktopAssistant"
+    return Path.home() / ".local" / "share" / "desktop-assistant"
+
+
+# The seed data lives on the user's other machine at this path.
+# Override with DA_SEED_DIR on any other machine.
+DEFAULT_SEED_DIR = Path(r"C:\Users\gramella\Downloads\assignment\assignment\seed-data")
+
+# Settings that may change while the app runs. Everything else needs a restart.
+RELOADABLE = {"log_level", "retention_days", "default_model", "timezone"}
+
+
+class SettingsError(Exception):
+    """A setting is wrong. The message says which one and how to fix it."""
+
+
+class MissingApiKeyError(SettingsError):
+    """An AI feature was used but no API key was configured."""
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="DA_",            # DA_LOG_LEVEL -> log_level
+        env_file_encoding="utf-8",
+        extra="forbid",              # unknown names (typos) are errors, not silently ignored
+        validate_default=True,
+    )
+
+    # --- restart required ---
+    data_dir: Path = Field(default_factory=default_data_dir)
+    seed_dir: Path = DEFAULT_SEED_DIR
+    host: str = "127.0.0.1"          # only this machine can connect
+    port: int = Field(8765, ge=1024, le=65535)
+    anthropic_api_key: SecretStr | None = None
+    api_token: SecretStr | None = None
+
+    # --- reloadable while running ---
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    retention_days: int = Field(365, ge=1, le=36500)
+    default_model: str = Field("claude-sonnet-5-5", min_length=1)
+    timezone: str = "Asia/Kolkata"
+
+    # Set by load_settings() before building Settings (see settings_customise_sources).
+    _config_file: ClassVar[Path | None] = None
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _upper_log_level(cls, value):
+        return value.upper() if isinstance(value, str) else value
+
+    @field_validator("timezone")
+    @classmethod
+    def _real_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError("not a known time zone name, e.g. 'Asia/Kolkata' or 'Europe/London'")
+        return value
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, env_settings,
+                                   dotenv_settings, file_secret_settings):
+        # First in the tuple wins. This tuple IS our priority order.
+        sources = [init_settings, env_settings, dotenv_settings]
+        if cls._config_file is not None:
+            sources.append(JsonConfigSettingsSource(
+                settings_cls, json_file=cls._config_file, json_file_encoding="utf-8"))
+        return tuple(sources)  # defaults are used when no source has a value
+
+    # Folders derived from data_dir. Nothing else stores absolute paths,
+    # so moving data_dir moves everything.
+    @property
+    def config_file(self) -> Path:
+        return self.data_dir / "config.json"
+
+    @property
+    def logs_dir(self) -> Path:
+        return self.data_dir / "logs"
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.data_dir / "runs"
+
+
+class _DataDirOnly(BaseSettings):
+    """Reads ONLY data_dir, so we know where config.json is before reading it."""
+    model_config = SettingsConfigDict(env_prefix="DA_", env_file_encoding="utf-8", extra="ignore")
+    data_dir: Path = Field(default_factory=default_data_dir)
+
+
+def _explain(err: ValidationError, env_file, config_file: Path) -> str:
+    """Turn pydantic's error into a message a person can act on."""
+    known = list(Settings.model_fields)
+    lines = ["Your settings have a problem:"]
+    for e in err.errors():
+        name = ".".join(str(p) for p in e["loc"])
+        if e["type"] == "extra_forbidden":
+            bare = name.lower().removeprefix("da_")
+            guess = difflib.get_close_matches(bare, known, n=1)
+            hint = f" Did you mean '{guess[0]}'?" if guess else ""
+            lines.append(f"  - '{name}' is not a known setting.{hint}")
+        else:
+            value = "[hidden]" if SENSITIVE_KEY.search(name) else repr(e.get("input"))
+            lines.append(f"  - {name} = {value}: {e['msg']}")
+    lines.append(f"Places to look: --set options, DA_* environment variables, "
+                 f"{env_file or '(no .env)'}, {config_file}")
+    return "\n".join(lines)
+
+
+def _check_config_file(config_file: Path) -> None:
+    """Catch the two config.json mistakes pydantic would report badly."""
+    if not config_file.exists():
+        return
+    try:
+        data = json.loads(config_file.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as err:
+        raise SettingsError(f"{config_file} is not valid JSON "
+                            f"(line {err.lineno}, column {err.colno}).") from None
+    if isinstance(data, dict) and "data_dir" in data:
+        raise SettingsError(f"data_dir cannot be set inside {config_file}, because that file lives "
+                            "inside data_dir. Use DA_DATA_DIR in .env or the environment instead.")
+
+
+def load_settings(env_file: str | Path | None = ".env", overrides: dict | None = None) -> Settings:
+    """Build Settings from all sources. Raises SettingsError with a readable message."""
+    overrides = overrides or {}
+    data_dir = Path(overrides.get("data_dir") or _DataDirOnly(_env_file=env_file).data_dir)
+    config_file = data_dir / "config.json"
+    _check_config_file(config_file)
+    Settings._config_file = config_file
+    try:
+        settings = Settings(_env_file=env_file, **overrides)
+    except ValidationError as err:
+        raise SettingsError(_explain(err, env_file, config_file)) from None
+    finally:
+        Settings._config_file = None
+    for secret in (settings.anthropic_api_key, settings.api_token):
+        if secret is not None:
+            register_secret(secret.get_secret_value())
+    return settings
+
+
+def ensure_data_dirs(settings: Settings) -> None:
+    """Create the data folders, or explain clearly why we cannot."""
+    try:
+        for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir):
+            folder.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        raise SettingsError(
+            f"Cannot use data folder {settings.data_dir}: {err.strerror}. "
+            "If you moved your data (for example to an external drive), make sure the drive "
+            "is connected and DA_DATA_DIR points to the new place.") from None
+
+
+def require_api_key(settings: Settings) -> str:
+    """Return the API key, or stop with a clear message if it is missing."""
+    if settings.anthropic_api_key is None or not settings.anthropic_api_key.get_secret_value().strip():
+        raise MissingApiKeyError(
+            "No Anthropic API key found. Add DA_ANTHROPIC_API_KEY=<your key> to the .env file "
+            "in the project folder (see .env.example), then start again.")
+    return settings.anthropic_api_key.get_secret_value()
+
+
+def save_config_value(settings: Settings, key: str, value) -> None:
+    """Change one value in config.json. Rolls back if the new value is invalid."""
+    if key == "data_dir":
+        raise SettingsError("data_dir cannot be stored in config.json; use DA_DATA_DIR.")
+    path = settings.config_file
+    old_text = path.read_text(encoding="utf-8") if path.exists() else None
+    data = json.loads(old_text) if old_text else {}
+    data[key] = value
+    _write_atomically(path, json.dumps(data, indent=2, ensure_ascii=False))
+    try:
+        load_settings(env_file=None, overrides={"data_dir": settings.data_dir})
+    except SettingsError:
+        if old_text is None:
+            path.unlink()
+        else:
+            _write_atomically(path, old_text)
+        raise
+
+
+def _write_atomically(path: Path, text: str) -> None:
+    """Write to a temp file, then swap it in, so a crash never leaves half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+Listener = Callable[[Settings, set[str]], None]
+
+
+class SettingsManager:
+    """Holds the current settings and reloads safe ones when config.json changes."""
+
+    def __init__(self, env_file: str | Path | None = ".env", overrides: dict | None = None):
+        self.env_file = env_file
+        self.overrides = overrides or {}
+        self._settings = load_settings(env_file, self.overrides)
+        self._stamp = self._file_stamp()
+        self._listeners: list[Listener] = []
+        self.pending_restart: set[str] = set()  # changed on disk, not applied yet
+
+    def on_change(self, listener: Listener) -> None:
+        """Register a function to call with (new_settings, changed_names)."""
+        self._listeners.append(listener)
+
+    @property
+    def current(self) -> Settings:
+        self.reload_if_changed()  # a cheap file check on every read
+        return self._settings
+
+    def _file_stamp(self):
+        try:
+            info = self._settings.config_file.stat()
+            return (info.st_mtime_ns, info.st_size)
+        except FileNotFoundError:
+            return None
+
+    def reload_if_changed(self) -> set[str]:
+        """Apply changed reloadable settings. Returns the names that were applied."""
+        stamp = self._file_stamp()
+        if stamp == self._stamp:
+            return set()
+        self._stamp = stamp
+        try:
+            new = load_settings(self.env_file, self.overrides)
+        except SettingsError as err:
+            log.error("config.json changed but is invalid; keeping previous settings.\n%s", err)
+            return set()
+        old = self._settings
+        changed = {name for name in Settings.model_fields if getattr(new, name) != getattr(old, name)}
+        safe = changed & RELOADABLE
+        self.pending_restart = changed - RELOADABLE
+        if self.pending_restart:
+            log.warning("These settings changed but need a restart to apply: %s",
+                        ", ".join(sorted(self.pending_restart)))
+        if safe:
+            self._settings = old.model_copy(update={name: getattr(new, name) for name in safe})
+            log.info("Settings reloaded without restart: %s", ", ".join(sorted(safe)))
+            for listener in self._listeners:
+                listener(self._settings, safe)
+        return safe
+
+
+_manager: SettingsManager | None = None
+
+
+def init_settings(env_file: str | Path | None = ".env", overrides: dict | None = None) -> SettingsManager:
+    """Create the single, app-wide SettingsManager."""
+    global _manager
+    _manager = SettingsManager(env_file, overrides)
+    return _manager
+
+
+def get_settings() -> Settings:
+    """The current settings, anywhere in the app."""
+    if _manager is None:
+        init_settings()
+    return _manager.current
