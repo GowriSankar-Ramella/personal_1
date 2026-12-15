@@ -84,6 +84,8 @@ class EventRow(RecordColumns, Base):
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
     location: Mapped[str] = mapped_column(Text, default="")
     all_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # added in 0002
+    rrule: Mapped[str | None] = mapped_column(String(500), nullable=True)            # added in 0003
+    overrides: Mapped[list] = mapped_column(JSON, nullable=False, default=list)      # added in 0003
     project_id: Mapped[str | None] = mapped_column(
         ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
 
@@ -126,6 +128,29 @@ class HistoryRow(Base):
     changed_fields: Mapped[list] = mapped_column(JSON, default=list)
     snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)       # the record after this change
     actor: Mapped[str] = mapped_column(String(64), nullable=False)    # "user", "seed-import", a job name...
+    at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+
+class IdempotencyRow(Base):
+    """Remembers the answer to a write request, so a retried request is not done twice."""
+    __tablename__ = "idempotency_keys"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)   # hash of method+path+body
+    status_code: Mapped[int] = mapped_column(Integer, nullable=False)
+    response: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+
+class HookDeliveryRow(Base):
+    """What each local script was told, and how it went."""
+    __tablename__ = "hook_deliveries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    hook: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    event: Mapped[str] = mapped_column(String(50), nullable=False)
+    record_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)      # ok / failed / timeout / error
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    detail: Mapped[str] = mapped_column(Text, default="")
     at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
 
 

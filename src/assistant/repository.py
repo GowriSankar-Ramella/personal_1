@@ -79,7 +79,9 @@ class Repository:
     @staticmethod
     def _columns(model: Record) -> dict:
         data = model.model_dump(exclude={"schema_version"})
-        return {k: (v.value if isinstance(v, Enum) else v) for k, v in data.items()}
+        as_json = model.model_dump(mode="json")      # JSON columns need plain text, not datetimes
+        return {k: (as_json[k] if isinstance(v, (list, dict)) else v.value if isinstance(v, Enum) else v)
+                for k, v in data.items()}
 
     def _row(self, entity_id: str, include_deleted: bool = False):
         row = self.session.get(self.row_cls, entity_id)

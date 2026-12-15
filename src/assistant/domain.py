@@ -8,12 +8,14 @@ Rules shared by all records:
   - Times are timezone-aware (a time without a zone is rejected).
   - Text is kept exactly as given (emoji, accents, any script), stored as UTF-8.
 """
+import re
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Callable, ClassVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from dateutil.rrule import rrule, rrulestr
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -74,6 +76,52 @@ class Task(Record):
     project_id: str | None = None
 
 
+_UNTIL_UTC = re.compile(r"UNTIL=(\d{8}T\d{6})Z", re.IGNORECASE)
+
+
+def parse_rule(rule_text: str, local_start: datetime, zone: ZoneInfo) -> rrule:
+    """Read a repeat rule such as 'FREQ=WEEKLY;BYDAY=MO' (the iCalendar RRULE format).
+
+    Repeats are worked out on the event's LOCAL wall-clock time (local_start has
+    no tzinfo), so a 09:00 weekly meeting stays at 09:00 across clock changes.
+    """
+    text = rule_text.strip()
+    text = text[6:] if text.upper().startswith("RRULE:") else text
+    if "DTSTART" in text.upper() or "\n" in text:
+        raise ValueError("give only the repeat rule (e.g. 'FREQ=WEEKLY;BYDAY=MO'); the start comes from the event")
+
+    def utc_until_to_local(match):   # exports often say UNTIL=...Z (UTC); we need local time
+        utc = datetime.strptime(match.group(1), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+        return "UNTIL=" + utc.astimezone(zone).strftime("%Y%m%dT%H%M%S")
+
+    text = _UNTIL_UTC.sub(utc_until_to_local, text)
+    try:
+        parsed = rrulestr(text, dtstart=local_start)
+        next(iter(parsed), None)     # some mistakes only show up when the first date is made
+    except (ValueError, TypeError, KeyError) as err:
+        raise ValueError(f"invalid repeat rule '{rule_text}': {err}") from None
+    return parsed
+
+
+class EventOverride(BaseModel):
+    """A change to ONE occurrence of a repeating event: cancelled, or moved."""
+    model_config = ConfigDict(extra="forbid")
+    original_start: AwareDatetime          # which occurrence: its normal start time
+    cancelled: bool = False
+    start: AwareDatetime | None = None     # where it moved to (None = not moved)
+    end: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        if self.cancelled and self.start is not None:
+            raise ValueError("an occurrence is either cancelled or moved, not both")
+        if (self.start is None) != (self.end is None):
+            raise ValueError("a moved occurrence needs both start and end")
+        if self.start is not None and self.end <= self.start:
+            raise ValueError("moved occurrence must end after it starts")
+        return self
+
+
 class Event(Record):
     SCHEMA_VERSION = 1
     title: str = Field(min_length=1, max_length=500)
@@ -83,6 +131,8 @@ class Event(Record):
     location: str = ""
     all_day: bool = False
     project_id: str | None = None
+    rrule: str | None = None                   # None = happens once
+    overrides: list[EventOverride] = []        # one-off changes to single occurrences
 
     @field_validator("timezone")
     @classmethod
@@ -98,6 +148,10 @@ class Event(Record):
     def _end_after_start(self):
         if self.end <= self.start:
             raise ValueError("event end must be after its start")
+        if self.rrule:
+            parse_rule(self.rrule, self.local_start().replace(tzinfo=None), ZoneInfo(self.timezone))
+        elif self.overrides:
+            raise ValueError("only repeating events can have per-occurrence changes")
         return self
 
     def local_start(self) -> datetime:
