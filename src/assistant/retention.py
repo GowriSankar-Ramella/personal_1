@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import delete, func, select
 
 from assistant.domain import utc_now
-from assistant.models import HistoryRow, MessageRow
+from assistant.models import HistoryRow, HookDeliveryRow, IdempotencyRow, MessageRow
 from assistant.observability import obs
 from assistant.repository import NotFoundError
 
@@ -24,7 +24,10 @@ RULES = [
     "Activity records (the runs folder) are kept for {runs_keep_days} days.",
     "Notes, events, projects, workflows and memories are never removed automatically.",
     "Before each database upgrade a backup is made; the newest 5 backups are kept.",
+    "Answers kept for safely retrying API writes are kept for 1 day.",
+    "The record of what local scripts (hooks) were told is kept for {runs_keep_days} days.",
 ]
+IDEMPOTENCY_KEEP = timedelta(days=1)
 
 
 def explain_rules(settings) -> list[str]:
@@ -108,6 +111,9 @@ def apply(store, settings, now: datetime | None = None) -> RetentionReport:
         store.session.execute(delete(HistoryRow).where(HistoryRow.id.in_(select(_old_history(keep_cutoff).c.id))))
         for name in report.run_folders:
             shutil.rmtree(settings.runs_dir / name, ignore_errors=True)
+        store.session.execute(delete(IdempotencyRow).where(IdempotencyRow.created_at < now - IDEMPOTENCY_KEEP))
+        store.session.execute(delete(HookDeliveryRow).where(
+            HookDeliveryRow.at < now - timedelta(days=settings.runs_keep_days)))
     return report
 
 
