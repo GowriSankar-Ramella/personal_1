@@ -59,7 +59,10 @@ def etag(record) -> dict:
 
 
 def dump(model_cls, obj, **extra) -> dict:
-    data = obj.model_dump() if hasattr(obj, "model_dump") else dict(obj.__dict__)
+    if isinstance(obj, dict):
+        data = obj
+    else:
+        data = obj.model_dump() if hasattr(obj, "model_dump") else dict(obj.__dict__)
     return model_cls.model_validate(data | extra).model_dump(mode="json")
 
 

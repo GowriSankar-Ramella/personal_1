@@ -18,9 +18,11 @@ from starlette.exceptions import HTTPException
 
 from assistant.boundary import OutsideBoundaryError
 from assistant.config import SettingsError
+from assistant.jobs import JobStateError
 from assistant.observability import current_run_id
 from assistant.repository import ConflictError, DataError, InvalidReferenceError, NotFoundError
 from assistant.services import FileTooLargeError, NotTextFileError, PreconditionFailed, PreconditionRequired
+from assistant.uploads import OffsetMismatch
 
 log = logging.getLogger("assistant.api")
 
@@ -50,11 +52,14 @@ _MAP = [
     (IdempotencyKeyReused, 422, "idempotency_key_reused"),
     (FileTooLargeError, 413, "file_too_large"),
     (NotTextFileError, 415, "not_a_text_file"),
+    (OffsetMismatch, 409, "offset_mismatch"),
+    (JobStateError, 409, "invalid_state"),
     (DataError, 400, "bad_request"),
     (SettingsError, 422, "invalid_setting"),
 ]
 
 _HTTP_CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
+               409: "conflict",
                405: "method_not_allowed", 413: "request_too_large", 429: "rate_limited"}
 
 
@@ -64,6 +69,8 @@ def install_error_handlers(app: FastAPI) -> None:
             details = None
             if isinstance(exc, ConflictError):
                 details = {"current_version": exc.current_version, "fields": sorted(exc.fields)}
+            if isinstance(exc, OffsetMismatch):
+                details = {"offset": exc.offset}
             return error_response(status, code, str(exc), details)
         app.add_exception_handler(exc_class, handler)
 

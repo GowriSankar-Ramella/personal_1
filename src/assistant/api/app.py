@@ -21,6 +21,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 
+from assistant.api.background import build_background_router, build_feed_router
 from assistant.api.errors import install_error_handlers
 from assistant.api.middleware import RateLimiter, install_middleware
 from assistant.api.routes import build_router
@@ -41,7 +42,8 @@ def check_can_serve(settings) -> None:
             "before starting the API. `assistant new-token` prints one you can paste.")
 
 
-def create_app(settings_manager=None, engine=None) -> FastAPI:
+def create_app(settings_manager=None, engine=None, background: bool = True) -> FastAPI:
+    """background=False: don't start the scheduler and worker threads (tests drive them by hand)."""
     manager = settings_manager or init_settings()
     settings = manager.current
     check_can_serve(settings)
@@ -51,8 +53,10 @@ def create_app(settings_manager=None, engine=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if background:
+            ctx.start_background()         # scheduler + worker: missed work is handled first
         yield
-        ctx.hooks.shutdown()               # let running hook deliveries finish
+        ctx.stop_background()              # running jobs finish; waiting ones stay queued for next time
 
     app = FastAPI(title="Desktop Assistant API", version="2.0",
                   description="Local API. Authorize with your DA_API_TOKEN. "
@@ -66,6 +70,8 @@ def create_app(settings_manager=None, engine=None) -> FastAPI:
 
     app.include_router(build_router(1))
     app.include_router(build_router(2))
+    app.include_router(build_background_router())
+    app.include_router(build_feed_router())
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:

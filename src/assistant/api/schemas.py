@@ -5,7 +5,7 @@
   Read:   what we send back (includes id, version, timestamps).
 """
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -216,3 +216,84 @@ class ErrorBody(BaseModel):
     message: str
     run_id: str | None = None
     details: list | dict | None = None
+
+
+# ---- background work (M4) ----------------------------------------------------
+
+class JobRead(Out):
+    id: int
+    kind: str
+    status: str
+    priority: int
+    payload: dict
+    run_at: datetime
+    attempts: int
+    max_attempts: int
+    reason: str
+    last_error: str
+    result: dict | None
+    schedule_id: str | None
+    cancel_requested: bool
+    run_id: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class ImportCreate(In):
+    """Import a folder laid out like the seed data: the configured seed folder, or one inside a workspace."""
+    source: Literal["seed", "workspace"]
+    workspace: str | None = None
+    path: str = ""
+
+
+class ScheduleCreate(In):
+    kind: Literal["reminder", "daily_briefing"]
+    name: str = Field(min_length=1, max_length=200)
+    start: datetime = Field(description="First time it happens. Without a UTC offset it is a wall-clock time "
+                                        "in `timezone`.")
+    timezone: str = Field("local", description='"local" follows your timezone setting; or a zone name')
+    rrule: str | None = Field(None, max_length=500, description='e.g. "FREQ=DAILY" or "FREQ=WEEKLY;BYDAY=MO"')
+    text: str = Field("", max_length=2000, description="What a reminder says")
+
+
+class ScheduleUpdate(In):
+    enabled: bool
+
+
+class ScheduleRead(Out):
+    id: str
+    kind: str
+    name: str
+    payload: dict
+    start_local: str
+    timezone: str
+    rrule: str | None
+    enabled: bool
+    system: bool
+    next_run: datetime | None
+    next_run_local: str | None
+
+
+class UploadCreate(In):
+    workspace: str
+    folder: str = ""
+    filename: str = Field(min_length=1, max_length=200)
+    size: int = Field(gt=0)
+    sha256: str | None = None
+
+
+class UploadRead(Out):
+    id: str
+    workspace: str
+    folder: str
+    filename: str
+    size: int
+    received: int
+    status: str
+    detail: str
+    stored_path: str | None
+    job_id: int | None
+    created_at: datetime
+    updated_at: datetime
+
