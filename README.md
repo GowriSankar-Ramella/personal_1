@@ -42,7 +42,7 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `retention_days` | `365` | **yes** |
 | `trash_days` | `30` | **yes** |
 | `runs_keep_days` | `30` | **yes** |
-| `default_model` | `claude-sonnet-5-5` | **yes** |
+| `default_model` | `claude-sonnet-5-5` | **yes** (only through `PUT /api/v2/llm/default` or `assistant model use`: checked first) |
 | `timezone` | `Asia/Kolkata` | **yes** |
 | `workspaces` | none | **yes** (edit `config.json`; not through the API) |
 | `include_hidden_files` | `false` | **yes** |
@@ -55,6 +55,16 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `paused_job_kinds` | none | **yes** (for example `["import.seed"]`) |
 | `missed_grace_minutes` | `10` | **yes** |
 | `max_upload_bytes` | `50000000` | **yes** |
+| `llm_fallback_models` | `["claude-haiku-5-5"]` | **yes** (only through `PUT /api/v2/llm/fallbacks`: checked) |
+| `assistant_models` | none | **yes** (only through `PUT /api/v2/assistants/{name}/model`: checked) |
+| `llm_max_retries`, `llm_retry_wait_seconds` | `2`, `1.0` | **yes** (the wait doubles each retry) |
+| `llm_timeout_seconds` | `60` | **yes** |
+| `llm_retry_on` | timeout, rate_limited, overloaded, server_error, connection, bad_output | **yes** |
+| `llm_fallback_on` | the above plus credit_exhausted, auth, model_not_found | **yes** |
+| `llm_max_output_tokens` | `8192` | **yes** |
+| `llm_context_messages` | `20` | **yes** (older messages are summarised) |
+| `llm_max_steps` | `8` | **yes** (model ↔ tool rounds per answer) |
+| `assistant_styles` | none | **yes** (for example `{"*": "short answers", "calendar": "24h times"}`) |
 
 Environment variable names are the setting name in capitals with a `DA_` prefix, for example `DA_RETENTION_DAYS`.
 
@@ -139,6 +149,29 @@ Repeating events use iCalendar rules (`"rrule": "FREQ=WEEKLY;BYDAY=MO"`) and kee
 - **Imports:** `POST /api/v2/imports {"source": "seed"}` or `{"source": "workspace", "workspace", "path"}`. Cancel with `POST /api/v2/jobs/{id}/cancel`; running it again continues without duplicates.
 - **Streaming:** `GET /api/v2/briefing/stream` sends the briefing word by word as Server-Sent Events. To stop, close the connection or `POST /api/v2/streams/{id}/stop`.
 
+## Models and assistants (M5)
+
+Put your key in `.env` as `DA_ANTHROPIC_API_KEY=...`. Without it, everything except the assistants still works, and the assistants answer with a clear `llm_not_configured` error.
+
+- **Ask an assistant** (`general`, `personal`, `calendar` or `tasks`):
+  - `POST /api/v2/assistants/tasks/chat {"message": "...", "conversation_id"?: "...", "model"?: "..."}`. The answer includes `model`, `reason` (why that model), `cost_usd` and `actions` (what was changed).
+  - `.../chat/stream` returns the same answer as Server-Sent Events: `start`, `conversation`, `chunk`…, `done`, `end`.
+  - From the command line: `assistant chat tasks "what's due this week?"`, with `--conversation ID` to continue.
+- **Conversations:** `GET /api/v2/conversations` and `GET /api/v2/conversations/{id}/messages` read only the local database, so they work offline. Send `conversation_id` to continue a conversation, also after a restart.
+- **Models:**
+  - `GET /api/v2/llm/models` lists the catalog with prices, and says whether each model can be used and if not, why.
+  - `POST /api/v2/llm/models` adds a model; `PATCH /api/v2/llm/models/{id}` changes its price, tier or `enabled`.
+  - `GET /api/v2/llm/providers` lists the providers.
+- **Changing the model is checked:**
+  - `PUT /api/v2/llm/default {"model": "claude-opus-5-5"}` returns 422 if the model can't be used, and 409 `confirmation_needed` (with the warnings) if it is stronger or more expensive. Resend with `"confirm": true`.
+  - The same check applies to `PUT /api/v2/llm/fallbacks` and `PUT /api/v2/assistants/{name}/model`.
+  - From the command line: `assistant model`, `assistant model use claude-haiku-5-5 [--yes]`.
+- **When the provider fails:** the gateway retries and then falls back, following the `llm_*` settings above. If nothing works you get 503 `llm_unavailable`, listing every model tried and why each failed.
+- **Cost:**
+  - `GET /api/v2/llm/usage?since=2026-12-01T00:00:00Z` (or `assistant usage --days 30`) gives the total, by model, assistant, day and prompt version, with the average tokens sent per answered call.
+  - `GET /api/v2/llm/calls?conversation_id=...&full=true` lists every attempt: its input and output (redacted), tokens, cost, and why that model was used.
+- **Did a prompt change help?** `assistant eval` runs `src/assistant/agents/eval_cases.json` against your configured model in a scratch database. These are real calls that cost a little, and the cost is recorded. It appends the pass rate, cost and prompt versions to `<data folder>/evals.jsonl`.
+
 ## Tests and demo
 
 ```powershell
@@ -147,6 +180,7 @@ python scripts/demo_m1.py       # M1 walkthrough in a throw-away data folder
 python scripts/demo_m2.py       # M2: import, search, history/restore, merge/conflict, trash, retention
 python scripts/demo_m3.py       # M3: token, retries, boundary, stale tab, hooks, repeats + clock change, v1/v2, rate limit
 python scripts/demo_m4.py       # M4: stop a stream, resumed + rejected uploads, a weekend away (late/merged/dropped), failing job, feed
+python scripts/demo_m5.py       # M5: Diego - ambiguity, shared memory, failing provider + fallback, offline, restart, checked model change, cost
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
