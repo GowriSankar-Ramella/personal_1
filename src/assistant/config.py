@@ -44,11 +44,18 @@ DEFAULT_SEED_DIR = Path(r"C:\Users\gramella\Downloads\assignment\assignment\seed
 # Settings that may change while the app runs. Everything else needs a restart.
 RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "default_model", "timezone",
               "workspaces", "include_hidden_files", "rate_limit_per_minute", "max_request_bytes",
-              "max_file_bytes", "hooks"}
+              "max_file_bytes", "hooks", "max_background_jobs", "job_max_attempts",
+              "job_retry_base_seconds", "job_retry_max_seconds", "paused_job_kinds",
+              "missed_grace_minutes", "max_upload_bytes"}
 
 # What local scripts can subscribe to (see hooks.py). "*" means everything.
 HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened", "task.deleted",
-               "task.restored", "event.created", "event.updated", "event.deleted", "event.restored", "*"}
+               "task.restored", "event.created", "event.updated", "event.deleted", "event.restored",
+               "reminder.due", "briefing.ready", "event.starting", "upload.stored", "job.dead", "*"}
+
+# The kinds of background job (see jobs.py and job_handlers.py).
+JOB_KINDS = {"hook.deliver", "reminder", "daily_briefing", "event_alerts", "retention",
+             "import.seed", "upload.check"}
 
 
 class HookConfig(BaseModel):
@@ -106,6 +113,14 @@ class Settings(BaseSettings):
     max_request_bytes: int = Field(1_000_000, ge=1024)   # biggest request body the API accepts
     max_file_bytes: int = Field(5_000_000, ge=1024)      # biggest file the API reads or writes
     hooks: dict[str, HookConfig] = {}
+    # Background work (M4)
+    max_background_jobs: int = Field(2, ge=1, le=4)       # jobs running at once; requests never wait for these
+    job_max_attempts: int = Field(5, ge=1, le=20)         # then the job is "dead" and waits for the user
+    job_retry_base_seconds: float = Field(5.0, ge=0.01, le=3600)   # wait after the 1st failure; doubles each time
+    job_retry_max_seconds: float = Field(900.0, ge=0.01, le=86400)
+    paused_job_kinds: list[str] = []                      # e.g. ["import.seed"]: queued, but not started
+    missed_grace_minutes: int = Field(10, ge=1, le=1440)  # later than this counts as "missed"
+    max_upload_bytes: int = Field(50_000_000, ge=1024)
 
     # Set by load_settings() before building Settings (see settings_customise_sources).
     _config_file: ClassVar[Path | None] = None
@@ -144,6 +159,14 @@ class Settings(BaseSettings):
                 raise ValueError(f"workspace name '{name}' may only use letters, digits, '-' and '_'")
             if not path.is_absolute():
                 raise ValueError(f"workspace '{name}' must be a full path, got '{path}'")
+        return value
+
+    @field_validator("paused_job_kinds")
+    @classmethod
+    def _known_job_kinds(cls, value: list[str]) -> list[str]:
+        unknown = set(value) - JOB_KINDS
+        if unknown:
+            raise ValueError(f"unknown job kind(s) {sorted(unknown)}; choose from {sorted(JOB_KINDS)}")
         return value
 
     @model_validator(mode="after")
@@ -185,6 +208,10 @@ class Settings(BaseSettings):
     @property
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @property
+    def uploads_dir(self) -> Path:
+        return self.data_dir / "uploads"        # unfinished uploads; finished ones go into a workspace
 
 
 class _DataDirOnly(BaseSettings):
@@ -248,7 +275,8 @@ def load_settings(env_file: str | Path | None = ".env", overrides: dict | None =
 def ensure_data_dirs(settings: Settings) -> None:
     """Create the data folders, or explain clearly why we cannot."""
     try:
-        for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir, settings.backups_dir):
+        for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir, settings.backups_dir,
+                       settings.uploads_dir):
             folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise SettingsError(

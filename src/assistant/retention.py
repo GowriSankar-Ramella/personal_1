@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import delete, func, select
 
 from assistant.domain import utc_now
-from assistant.models import HistoryRow, HookDeliveryRow, IdempotencyRow, MessageRow
+from assistant.models import HistoryRow, HookDeliveryRow, IdempotencyRow, JobRow, MessageRow, UploadRow
 from assistant.observability import obs
 from assistant.repository import NotFoundError
 
@@ -26,8 +26,11 @@ RULES = [
     "Before each database upgrade a backup is made; the newest 5 backups are kept.",
     "Answers kept for safely retrying API writes are kept for 1 day.",
     "The record of what local scripts (hooks) were told is kept for {runs_keep_days} days.",
+    "Finished background jobs (done, gave up, cancelled, dropped) are listed for {runs_keep_days} days.",
+    "Uploads that were never finished are thrown away after 1 day.",
 ]
 IDEMPOTENCY_KEEP = timedelta(days=1)
+UNFINISHED_UPLOAD_KEEP = timedelta(days=1)
 
 
 def explain_rules(settings) -> list[str]:
@@ -112,8 +115,17 @@ def apply(store, settings, now: datetime | None = None) -> RetentionReport:
         for name in report.run_folders:
             shutil.rmtree(settings.runs_dir / name, ignore_errors=True)
         store.session.execute(delete(IdempotencyRow).where(IdempotencyRow.created_at < now - IDEMPOTENCY_KEEP))
-        store.session.execute(delete(HookDeliveryRow).where(
-            HookDeliveryRow.at < now - timedelta(days=settings.runs_keep_days)))
+        activity_cutoff = now - timedelta(days=settings.runs_keep_days)
+        store.session.execute(delete(HookDeliveryRow).where(HookDeliveryRow.at < activity_cutoff))
+        store.session.execute(delete(JobRow).where(JobRow.status.in_(("done", "dead", "cancelled", "dropped")),
+                                                   JobRow.finished_at < activity_cutoff))
+        stale = store.session.scalars(select(UploadRow).where(
+            UploadRow.status == "receiving", UploadRow.updated_at < now - UNFINISHED_UPLOAD_KEEP)).all()
+        for upload in stale:
+            (settings.uploads_dir / f"{upload.id}.part").unlink(missing_ok=True)
+            store.session.delete(upload)
+        store.session.execute(delete(UploadRow).where(UploadRow.status != "receiving",
+                                                      UploadRow.updated_at < activity_cutoff))
     return report
 
 

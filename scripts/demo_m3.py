@@ -59,7 +59,7 @@ api.patch(f"/api/v2/tasks/{task_id}", json={"title": "Import calendar (phone)"},
 show("5) Week-old browser tab edits the same field",
      api.patch(f"/api/v2/tasks/{task_id}", json={"title": "old tab"}, headers=AUTH | {"If-Match": '"1"'}))
 api.patch(f"/api/v2/tasks/{task_id}", json={"status": "done"}, headers=AUTH | {"If-Match": '"2"'})
-app.state.ctx.hooks.wait_idle()
+app.state.ctx.worker.run_until_idle()
 print("6) Her script was told:", [json.loads(line)["event"] for line in log_file.read_text().splitlines()])
 
 meeting = api.post("/api/v2/events", headers=AUTH, json={
@@ -79,6 +79,6 @@ codes = [api.get("/api/v2/tasks", headers=AUTH).status_code for _ in range(4)]
 print("9) Rate limit tightened live to 2/min ->", codes)
 print("\nRun records:", sorted(p.parent.name for p in (root / "data" / "runs").rglob("*.jsonl"))[:1],
       f"({len(list((root / 'data' / 'runs').rglob('*.jsonl')))} runs)")
-app.state.ctx.hooks.shutdown()
+app.state.ctx.stop_background()
 app.state.ctx.engine.dispose()
 print(f"Demo folder (safe to delete): {root}")

@@ -7,7 +7,11 @@ methods, so a rule written here holds for every caller.
     with ctx.unit_of_work() as svc:          # one transaction
         task = svc.tasks.create("Send report")
         svc.tasks.update(task.id, {"status": "done"}, expected_version=task.version)
-    # after the commit, local scripts hear "task.created" and "task.completed"
+    # the same transaction queued hook deliveries for "task.created" and
+    # "task.completed"; the background worker runs them after the commit.
+
+AppContext also owns the M4 background machinery: the job queue, the
+scheduler, the worker and its limiter, uploads, the progress feed and the cache.
 """
 import hashlib
 import os
@@ -19,7 +23,11 @@ from datetime import datetime
 
 from assistant.boundary import Boundary, OutsideBoundaryError
 from assistant.domain import Event, EventOverride, Note, Task, TaskStatus
-from assistant.hooks import Change, HookRunner
+from assistant.cache import ResultCache
+from assistant.feed import ProgressFeed
+from assistant.hooks import Change, enqueue_hook_jobs
+from assistant.jobs import KINDS, JobQueue
+from assistant.limiter import WorkLimiter
 from assistant.observability import obs
 from assistant.recurrence import Occurrence, check_window, expand, find_clashes, is_occurrence
 from assistant.repository import ConflictError, DataError, NotFoundError
@@ -144,10 +152,12 @@ class CalendarService:
     # Changing any of these changes WHEN the occurrences are, so one-off changes are dropped.
     TIMING_FIELDS = {"start", "end", "timezone", "rrule"}
 
-    def __init__(self, store, settings, changes: list[Change]):
+    def __init__(self, store, settings, changes: list[Change], cache: ResultCache | None = None):
         self.repo = store.events
+        self.session = store.session
         self.settings = settings
         self.changes = changes
+        self.cache = cache
 
     def _emit(self, event: str, record: Event) -> None:
         self.changes.append(Change(event, record.model_dump(mode="json")))
@@ -189,10 +199,21 @@ class CalendarService:
         return event
 
     def occurrences(self, start: datetime, end: datetime) -> list[Occurrence]:
-        """Everything on the calendar between start and end, repeats expanded."""
+        """Everything on the calendar between start and end, repeats expanded.
+
+        Cached until any event changes (cache.py). Not cached inside a unit of
+        work that changed an event itself: that change is not committed yet.
+        """
         check_window(start, end)
-        found = [o for event in self.repo.list(limit=None) for o in expand(event, start, end)]
-        return sorted(found, key=lambda o: o.start)
+
+        def build():
+            found = [o for event in self.repo.list(limit=None) for o in expand(event, start, end)]
+            return sorted(found, key=lambda o: o.start)
+
+        if self.cache is None or any(c.event.startswith("event.") for c in self.changes):
+            return build()
+        key = ("calendar", start.isoformat(), end.isoformat())
+        return list(self.cache.get_or_build(self.session, key, {"events"}, build))
 
     def _change_occurrence(self, event_id: str, override: EventOverride, expected_version: int,
                            actor: str) -> Event:
@@ -302,24 +323,42 @@ class FileService:
 class Services:
     """Everything one unit of work can do. Created by AppContext.unit_of_work()."""
 
-    def __init__(self, store, settings, changes: list[Change]):
+    def __init__(self, store, settings, changes: list[Change], cache: ResultCache | None = None):
         self.store = store
+        self.changes = changes
         self.tasks = TaskService(store, changes)
         self.notes = NoteService(store)
-        self.calendar = CalendarService(store, settings, changes)
+        self.calendar = CalendarService(store, settings, changes, cache)
         self.files = FileService(settings)
 
     def search(self, query: str, kinds: list[str] | None = None, limit: int = 20):
         return self.store.search(query, kinds=kinds, limit=limit)
 
+    def notify(self, event: str, record: dict) -> None:
+        """Tell hooks about something that is not a record change (e.g. "reminder.due")."""
+        self.changes.append(Change(event, record))
+
 
 class AppContext:
-    """The running application's shared parts: settings, database, hook runner."""
+    """The running application's shared parts: settings, database, queue, worker, feed, cache."""
 
     def __init__(self, settings_manager, engine):
+        from assistant import job_handlers  # noqa: F401  (registers the job kinds)
+        from assistant.scheduler import Scheduler
+        from assistant.uploads import UploadService
+        from assistant.worker import Worker
+
         self.settings_manager = settings_manager
         self.engine = engine
-        self.hooks = HookRunner(engine, lambda: self.settings_manager.current)
+        self.feed = ProgressFeed()
+        self.cache = ResultCache()
+        self.limiter = WorkLimiter(lambda: self.settings.max_background_jobs,
+                                   {k.name: k.max_running for k in KINDS.values() if k.max_running})
+        self.queue = JobQueue(engine, lambda: self.settings, self.feed)
+        self.scheduler = Scheduler(engine, self.queue, lambda: self.settings)
+        self.worker = Worker(self)
+        self.queue.wake = self.worker.wake
+        self.uploads = UploadService(self)
 
     @property
     def settings(self):
@@ -329,8 +368,16 @@ class AppContext:
     def unit_of_work(self):
         changes: list[Change] = []
         with open_store(self.engine) as store:
-            yield Services(store, self.settings, changes)
-        self.hooks.dispatch(changes)                  # only reached if the commit succeeded
+            yield Services(store, self.settings, changes, self.cache)
+            enqueue_hook_jobs(self.queue, store.session, changes)   # saved WITH the changes, or not at all
+
+    def start_background(self) -> None:
+        """Start the scheduler and worker (assistant serve)."""
+        self.scheduler.ensure_system_schedules()
+        self.worker.start()
+
+    def stop_background(self) -> None:
+        self.worker.stop()
 
 
 __all__ = ["AppContext", "Services", "OutsideBoundaryError", "PreconditionRequired", "PreconditionFailed",

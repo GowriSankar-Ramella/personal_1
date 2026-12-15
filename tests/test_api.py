@@ -32,7 +32,7 @@ def setup(isolated, tmp_path, monkeypatch):
     app = create_app(init_settings(env_file=None))
     client = TestClient(app, base_url="http://127.0.0.1")
     yield client, app.state.ctx, told, tree
-    app.state.ctx.hooks.shutdown()
+    app.state.ctx.stop_background()
     app.state.ctx.engine.dispose()
 
 
@@ -204,7 +204,7 @@ def test_local_scripts_hear_about_completed_tasks(setup):
     client, ctx, told, _ = setup
     task = new_task(client)
     client.patch(f"/api/v2/tasks/{task['id']}", json={"status": "done"}, headers=AUTH | {"If-Match": '"1"'})
-    ctx.hooks.wait_idle()
+    ctx.worker.run_until_idle()
     messages = [json.loads(line) for line in told.read_text(encoding="utf-8").splitlines()]
     assert [m["event"] for m in messages] == ["task.created", "task.completed"]
     assert messages[1]["record"]["status"] == "done"
@@ -215,10 +215,10 @@ def test_local_scripts_hear_about_completed_tasks(setup):
 def test_no_hook_when_the_change_fails(setup):
     client, ctx, told, _ = setup
     task = new_task(client)
-    ctx.hooks.wait_idle()
+    ctx.worker.run_until_idle()
     before = told.read_text(encoding="utf-8")
     client.patch(f"/api/v2/tasks/{task['id']}", json={"status": "done"}, headers=AUTH | {"If-Match": '"9"'})
-    ctx.hooks.wait_idle()
+    ctx.worker.run_until_idle()
     assert told.read_text(encoding="utf-8") == before
 
 
@@ -312,7 +312,7 @@ def test_services_work_without_the_api(setup):
     with ctx.unit_of_work() as svc:
         task = svc.tasks.create("From an agent", actor="agent:tasks")
         svc.tasks.update(task.id, {"status": "done"}, expected_version=1, actor="agent:tasks")
-    ctx.hooks.wait_idle()
+    ctx.worker.run_until_idle()
     assert "task.completed" in told.read_text(encoding="utf-8")
     with ctx.unit_of_work() as svc:
         assert svc.tasks.history(task.id)[-1].actor == "agent:tasks"

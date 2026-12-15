@@ -154,5 +154,79 @@ class HookDeliveryRow(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
 
 
+class JobRow(Base):
+    """One piece of background work. The queue lives here, so it survives restarts.
+
+    status: queued -> running -> done
+                              -> queued again (retry later, see `reason`)
+                              -> dead       (gave up; the user can retry it)
+                              -> cancelled
+            dropped: never ran (missed while the app was off, see `reason`)
+    """
+    __tablename__ = "jobs"
+    __table_args__ = (Index("ix_jobs_next", "status", "priority", "run_at"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)   # also the order of arrival
+    kind: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=5)        # higher runs first
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    run_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)             # not before this time
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    reason: Mapped[str] = mapped_column(Text, default="")             # why it waits / was dropped / died
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    schedule_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    lease_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # running: alive until
+    run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)            # observability run
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+
+
+class ScheduleRow(Base):
+    """A one-off or repeating job: reminders, the daily briefing, housekeeping."""
+    __tablename__ = "schedules"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    start_local: Mapped[str] = mapped_column(String(19), nullable=False)   # wall clock, "2026-12-21T07:00:00"
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)      # a zone name, or "local"
+    rrule: Mapped[str | None] = mapped_column(String(500), nullable=True)  # None = one-off
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)   # created by the app
+    checked_until: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)   # fired everything up to here
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class UploadRow(Base):
+    """A file arriving in pieces. Can be resumed from `received` after an interruption."""
+    __tablename__ = "uploads"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace: Mapped[str] = mapped_column(String(40), nullable=False)
+    folder: Mapped[str] = mapped_column(Text, nullable=False, default="")    # relative to the workspace
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    received: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)          # receiving/checking/stored/rejected/aborted
+    detail: Mapped[str] = mapped_column(Text, default="")
+    stored_path: Mapped[str | None] = mapped_column(Text, nullable=True)
+    job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+
+class DataVersionRow(Base):
+    """A counter per table, raised by database triggers on every change (see cache.py)."""
+    __tablename__ = "data_versions"
+    kind: Mapped[str] = mapped_column(String(32), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 # Note: the full-text index ("search_index", an FTS5 virtual table) is created
 # in migration 0001 with raw SQL, because SQLAlchemy has no FTS5 table type.
