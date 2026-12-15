@@ -40,6 +40,8 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `anthropic_api_key`, `api_token` | none | no: restart |
 | `log_level` | `INFO` | **yes** |
 | `retention_days` | `365` | **yes** |
+| `trash_days` | `30` | **yes** |
+| `runs_keep_days` | `30` | **yes** |
 | `default_model` | `claude-sonnet-5-5` | **yes** |
 | `timezone` | `Asia/Kolkata` | **yes** |
 
@@ -58,11 +60,30 @@ assistant where
 - `logs/assistant.log`: one JSON object per line, with secrets removed. The console shows the same entries in readable form.
 - `runs/YYYY-MM-DD/<time>_<name>_<run_id>.jsonl`: the observability records. There is one file per run (a command, and later one API request, job or agent run). Every line has `ts`, `run_id`, `event`, `status`, `duration_ms`, `cost_usd` and `details`. Log lines carry the same `run_id`, so you can go from a log line to its run file.
 
+## Your data (M2)
+
+Everything lives in one SQLite file, `<data folder>/assistant.db`. Start-up creates it, or upgrades it to the latest structure after saving a backup in `backups/`.
+
+```powershell
+assistant seed-import                    # load the seed world from seed_dir (safe to run twice)
+assistant search beacon report           # full-text search; accents and odd characters are fine
+assistant retention                      # the data-keeping rules, and what they would remove now
+assistant retention --days-ahead 7       # what will expire within a week
+assistant retention --apply              # remove it
+assistant db status                      # database structure version
+assistant db downgrade 0001_initial      # go back one structure version (backup first)
+```
+
+**What deleting does.** A deleted item goes to the trash for `trash_days` days, and you can restore it. Deleting a project also moves its tasks to the trash; its notes and events stay. Deleting a conversation also moves its messages. See [docs/M2-design.md](docs/M2-design.md).
+
+**Two edits at once.** Every change says which version it was based on. If the other edit touched different fields, both are kept. If it touched the same field, the later one is refused with a conflict, so nothing is silently overwritten.
+
 ## Tests and demo
 
 ```powershell
 pytest                          # runs offline and never reads your .env or your data
 python scripts/demo_m1.py       # M1 walkthrough in a throw-away data folder
+python scripts/demo_m2.py       # M2: import, search, history/restore, merge/conflict, trash, retention
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
