@@ -39,7 +39,7 @@ def default_data_dir() -> Path:
 DEFAULT_SEED_DIR = Path(r"C:\Users\gramella\Downloads\assignment\assignment\seed-data")
 
 # Settings that may change while the app runs. Everything else needs a restart.
-RELOADABLE = {"log_level", "retention_days", "default_model", "timezone"}
+RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "default_model", "timezone"}
 
 
 class SettingsError(Exception):
@@ -68,7 +68,9 @@ class Settings(BaseSettings):
 
     # --- reloadable while running ---
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
-    retention_days: int = Field(365, ge=1, le=36500)
+    retention_days: int = Field(365, ge=1, le=36500)   # finished tasks, idle chats, old history
+    trash_days: int = Field(30, ge=1, le=3650)          # deleted items can be restored this long
+    runs_keep_days: int = Field(30, ge=1, le=3650)      # observability run folders
     default_model: str = Field("claude-sonnet-5-5", min_length=1)
     timezone: str = "Asia/Kolkata"
 
@@ -112,6 +114,14 @@ class Settings(BaseSettings):
     @property
     def runs_dir(self) -> Path:
         return self.data_dir / "runs"
+
+    @property
+    def db_file(self) -> Path:
+        return self.data_dir / "assistant.db"
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.data_dir / "backups"
 
 
 class _DataDirOnly(BaseSettings):
@@ -175,7 +185,7 @@ def load_settings(env_file: str | Path | None = ".env", overrides: dict | None =
 def ensure_data_dirs(settings: Settings) -> None:
     """Create the data folders, or explain clearly why we cannot."""
     try:
-        for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir):
+        for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir, settings.backups_dir):
             folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise SettingsError(

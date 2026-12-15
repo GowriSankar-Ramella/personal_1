@@ -36,10 +36,13 @@ class Record(BaseModel):
 
     SCHEMA_VERSION: ClassVar[int] = 1  # overridden by each subclass; the CURRENT version
 
-    id: str = Field(default_factory=new_id)
-    schema_version: int = 1
+    id: str = Field(default_factory=new_id, min_length=1, max_length=64)
+    schema_version: int = 1          # the SHAPE of the data (changes between releases)
+    version: int = 1                 # the EDIT counter (goes up on every change; see M2)
     created_at: AwareDatetime = Field(default_factory=utc_now)
     updated_at: AwareDatetime = Field(default_factory=utc_now)
+    deleted_at: AwareDatetime | None = None   # set = in the trash (soft-deleted)
+    deleted_with: str | None = None           # e.g. "projects/<id>": trashed together with that record
 
     @model_validator(mode="after")
     def _stamp_version(self):
@@ -48,11 +51,18 @@ class Record(BaseModel):
         return self
 
 
+class Project(Record):
+    SCHEMA_VERSION = 1
+    name: str = Field(min_length=1, max_length=200)
+    description: str = ""
+
+
 class Note(Record):
     SCHEMA_VERSION = 2
     title: str = Field(min_length=1, max_length=500)
     body: str = ""
     tags: list[str] = []
+    project_id: str | None = None
 
 
 class Task(Record):
@@ -61,6 +71,7 @@ class Task(Record):
     status: TaskStatus = TaskStatus.OPEN
     due: AwareDatetime | None = None
     notes: str = ""
+    project_id: str | None = None
 
 
 class Event(Record):
@@ -70,6 +81,8 @@ class Event(Record):
     end: AwareDatetime
     timezone: str = "Asia/Kolkata"  # the zone the user thinks in for this event
     location: str = ""
+    all_day: bool = False
+    project_id: str | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -99,6 +112,26 @@ class Message(Record):
     conversation_id: str
     role: str = Field(pattern="^(user|assistant|system)$")
     content: str = Field(max_length=200_000)
+
+
+class Conversation(Record):
+    SCHEMA_VERSION = 1
+    title: str = Field("Untitled conversation", max_length=500)
+
+
+class Workflow(Record):
+    """A user-defined routine. The definition language arrives in M9."""
+    SCHEMA_VERSION = 1
+    name: str = Field(min_length=1, max_length=200)
+    definition: dict = {}
+
+
+class Memory(Record):
+    """Something the assistant remembers about the user (filled in M7)."""
+    SCHEMA_VERSION = 1
+    content: str = Field(min_length=1, max_length=5000)
+    source: str = ""                                  # where it came from
+    confidence: float = Field(1.0, ge=0.0, le=1.0)
 
 
 # ---- Upgrades between schema versions --------------------------------------
