@@ -31,7 +31,9 @@ _bearer = HTTPBearer(auto_error=False, description="The API token from your .env
 # Settings that may be changed through the API. Workspaces and hooks are left
 # out on purpose: widening the boundary or adding a command to run must be a
 # deliberate edit of config.json, not something a leaked token can do.
-API_SETTINGS = RELOADABLE - {"workspaces", "include_hidden_files", "hooks"}
+API_SETTINGS = RELOADABLE - {"workspaces", "include_hidden_files", "hooks",
+                             # Models are changed through /api/v2/llm/... , which CHECKS the change first.
+                             "default_model", "assistant_models", "llm_fallback_models"}
 
 
 def ctx_of(request: Request):

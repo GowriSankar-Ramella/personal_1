@@ -17,8 +17,10 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from assistant.boundary import OutsideBoundaryError
-from assistant.config import SettingsError
+from assistant.config import MissingApiKeyError, SettingsError
 from assistant.jobs import JobStateError
+from assistant.llm.errors import (ConfirmationNeeded, LLMExhaustedError, LLMRequestError, LLMStreamBroken,
+                                  ModelUnavailableError)
 from assistant.observability import current_run_id
 from assistant.repository import ConflictError, DataError, InvalidReferenceError, NotFoundError
 from assistant.services import FileTooLargeError, NotTextFileError, PreconditionFailed, PreconditionRequired
@@ -54,7 +56,13 @@ _MAP = [
     (NotTextFileError, 415, "not_a_text_file"),
     (OffsetMismatch, 409, "offset_mismatch"),
     (JobStateError, 409, "invalid_state"),
+    (LLMExhaustedError, 503, "llm_unavailable"),        # every retry and fallback failed
+    (LLMRequestError, 502, "llm_error"),                # failed in a way retrying won't fix
+    (LLMStreamBroken, 502, "llm_stream_broken"),
+    (ModelUnavailableError, 422, "model_unavailable"),
+    (ConfirmationNeeded, 409, "confirmation_needed"),
     (DataError, 400, "bad_request"),
+    (MissingApiKeyError, 503, "llm_not_configured"),
     (SettingsError, 422, "invalid_setting"),
 ]
 
@@ -63,15 +71,32 @@ _HTTP_CODES = {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "
                405: "method_not_allowed", 413: "request_too_large", 429: "rate_limited"}
 
 
+def _details(exc: Exception):
+    if isinstance(exc, ConflictError):
+        return {"current_version": exc.current_version, "fields": sorted(exc.fields)}
+    if isinstance(exc, OffsetMismatch):
+        return {"offset": exc.offset}
+    if isinstance(exc, (LLMExhaustedError, LLMRequestError)):
+        return {"attempts": exc.attempts}
+    if isinstance(exc, ConfirmationNeeded):
+        return {"warnings": exc.warnings}
+    return None
+
+
+def describe_error(exc: Exception) -> tuple[int, str, str, object]:
+    """(status, code, message, details) for an exception: used where no HTTP response
+    can be sent any more, e.g. an error in the middle of a stream."""
+    for exc_class, status, code in _MAP:
+        if isinstance(exc, exc_class):
+            return status, code, str(exc), _details(exc)
+    log.exception("Unexpected error in a stream", exc_info=exc)
+    return 500, "internal_error", "Something went wrong on our side. Quote the run_id when reporting it.", None
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for exc_class, status, code in _MAP:
         def handler(request: Request, exc: Exception, status=status, code=code):
-            details = None
-            if isinstance(exc, ConflictError):
-                details = {"current_version": exc.current_version, "fields": sorted(exc.fields)}
-            if isinstance(exc, OffsetMismatch):
-                details = {"offset": exc.offset}
-            return error_response(status, code, str(exc), details)
+            return error_response(status, code, str(exc), _details(exc))
         app.add_exception_handler(exc_class, handler)
 
     @app.exception_handler(RequestValidationError)

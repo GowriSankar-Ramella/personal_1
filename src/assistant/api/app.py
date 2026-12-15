@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from assistant.api.background import build_background_router, build_feed_router
 from assistant.api.errors import install_error_handlers
+from assistant.api.llm_routes import build_llm_router
 from assistant.api.middleware import RateLimiter, install_middleware
 from assistant.api.routes import build_router
 from assistant.config import SettingsError, ensure_data_dirs, init_settings
@@ -42,14 +43,15 @@ def check_can_serve(settings) -> None:
             "before starting the API. `assistant new-token` prints one you can paste.")
 
 
-def create_app(settings_manager=None, engine=None, background: bool = True) -> FastAPI:
-    """background=False: don't start the scheduler and worker threads (tests drive them by hand)."""
+def create_app(settings_manager=None, engine=None, background: bool = True, providers: dict | None = None) -> FastAPI:
+    """background=False: don't start the scheduler and worker threads (tests drive them by hand).
+    providers: model providers (tests pass fakes); default = the real ones."""
     manager = settings_manager or init_settings()
     settings = manager.current
     check_can_serve(settings)
     ensure_data_dirs(settings)
     obs.configure(settings.runs_dir)
-    ctx = AppContext(manager, engine or init_db(settings))
+    ctx = AppContext(manager, engine or init_db(settings), providers)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -72,6 +74,7 @@ def create_app(settings_manager=None, engine=None, background: bool = True) -> F
     app.include_router(build_router(2))
     app.include_router(build_background_router())
     app.include_router(build_feed_router())
+    app.include_router(build_llm_router())
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:

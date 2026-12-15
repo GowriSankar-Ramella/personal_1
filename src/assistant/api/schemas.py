@@ -297,3 +297,65 @@ class UploadRead(Out):
     created_at: datetime
     updated_at: datetime
 
+
+
+# ---- models and assistants (M5) --------------------------------------------
+
+class ModelCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=100)
+    provider: str = Field(min_length=1, max_length=40)
+    label: str = ""
+    input_per_mtok: float = Field(ge=0, le=10_000)
+    output_per_mtok: float = Field(ge=0, le=10_000)
+    tier: int = Field(2, ge=1, le=3)
+    context_window: int = Field(200_000, ge=1_000)
+    enabled: bool = True
+
+
+class ModelUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str | None = None
+    input_per_mtok: float | None = Field(None, ge=0, le=10_000)
+    output_per_mtok: float | None = Field(None, ge=0, le=10_000)
+    tier: int | None = Field(None, ge=1, le=3)
+    context_window: int | None = Field(None, ge=1_000)
+    enabled: bool | None = None
+
+
+class ModelChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model: str | None = Field(None, description="model id; null (per-assistant only) = use the default")
+    confirm: bool = Field(False, description="true = go ahead although the model is stronger or dearer")
+
+
+class FallbackChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    models: list[str] = Field(max_length=10)
+    confirm: bool = False
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=50_000)
+    conversation_id: str | None = None
+    model: str | None = Field(None, description="use this model for this request only")
+
+
+class MessageRead(Out):
+    id: str
+    conversation_id: str
+    role: str
+    content: str
+    meta: dict
+    created_at: datetime
+
+
+class ConversationRead(Out):
+    id: str
+    title: str
+    assistant: str
+    summary: str
+    summary_upto: datetime | None
+    created_at: datetime
+    updated_at: datetime

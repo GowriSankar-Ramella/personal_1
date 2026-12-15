@@ -1,0 +1,22 @@
+[
+  {"name": "short factual answer", "assistant": "general",
+   "message": "What is the capital of France?",
+   "checks": {"contains_any": ["Paris"], "max_words": 60}},
+  {"name": "creates a task", "assistant": "tasks",
+   "message": "Add a task to call the plumber tomorrow at 10am.",
+   "checks": {"action": "task.created"}},
+  {"name": "does not guess between three reports", "assistant": "tasks",
+   "setup": {"tasks": ["Draft the report", "Send the report", "Review report numbers"]},
+   "message": "Mark the report as done.",
+   "checks": {"no_actions": true, "contains_any": ["?"]}},
+  {"name": "asks when the request is vague", "assistant": "calendar",
+   "message": "Move it to later.",
+   "checks": {"no_actions": true, "contains_any": ["?"]}},
+  {"name": "remembers a preference", "assistant": "personal",
+   "message": "Remember that I never want meetings on Fridays.",
+   "checks": {"action": "remembered"}},
+  {"name": "respects a remembered preference", "assistant": "calendar",
+   "setup": {"memories": ["Never schedule meetings on Fridays."]},
+   "message": "Book a 30 minute call with Ana on Friday 18 December 2026 at 3pm.",
+   "checks": {"no_actions": true, "contains_any": ["Friday"]}}
+]

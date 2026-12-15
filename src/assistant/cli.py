@@ -13,6 +13,12 @@
                         scheduler and background worker
   jobs [--status S]     list background jobs and why they wait, died or were dropped
   jobs retry|cancel ID  give a dead job another go / stop a job
+  model                 show the default model, fallbacks and the model catalog with prices
+  model use ID [--yes]  change the default model (checked first; --yes accepts warnings)
+  usage [--days N]      what model calls cost, by model, assistant and day
+  chat NAME MESSAGE     ask an assistant (general, personal, calendar, tasks);
+                        --conversation ID continues a conversation
+  eval [--assistant N]  run the assistant checks in eval_cases.json (real model calls)
   new-token             print a random API token to put in .env
 
 Any command accepts --set KEY=VALUE to override a setting for this run only.
@@ -166,6 +172,77 @@ def cmd_jobs(manager, action: str | None, job_id: int | None, status: str | None
     return 0
 
 
+def _context(manager):
+    from assistant.services import AppContext
+    return AppContext(manager, db.init_db(manager.current))
+
+
+def cmd_model(manager, action: str | None, model_id: str | None, yes: bool) -> int:
+    from assistant.llm.errors import ConfirmationNeeded
+    ctx = _context(manager)
+    if action == "use":
+        if not model_id:
+            raise SettingsError("model use needs a model id, e.g. `assistant model use claude-haiku-5-5`")
+        try:
+            result = ctx.gateway.set_default(model_id, confirm=yes)
+        except ConfirmationNeeded as need:
+            print("\n".join(["Not changed. Please confirm:"] + [f"  - {w}" for w in need.warnings]
+                            + [f"Run again with --yes: assistant model use {model_id} --yes"]))
+            return 1
+        print(f"Default model is now {result['model']} (was {result['previous']}).")
+        return 0
+    s = manager.current
+    print(f"Default model:   {s.default_model}")
+    print(f"Fallback models: {', '.join(s.llm_fallback_models) or '(none)'}")
+    for name, chosen in sorted(s.assistant_models.items()):
+        print(f"  {name} assistant uses {chosen}")
+    print(f"\n{'model':<22}{'provider':<11}{'tier':<8}{'$/M in':>8}{'$/M out':>9}  usable")
+    for m in ctx.gateway.catalog.list():
+        problem = ctx.gateway.unavailable_reason(m.id)
+        print(f"{m.id:<22}{m.provider:<11}{m.as_dict()['tier_name']:<8}{m.input_per_mtok:>8g}"
+              f"{m.output_per_mtok:>9g}  {'yes' if problem is None else 'no: ' + problem}")
+    return 0
+
+
+def cmd_usage(manager, days: int | None) -> int:
+    from datetime import timedelta
+
+    from assistant.domain import utc_now
+    from assistant.llm.usage import usage_report
+    since = utc_now() - timedelta(days=days) if days else None
+    report = usage_report(db.init_db(manager.current), since=since)
+    t = report["totals"]
+    print(f"Total: ${report['total_cost_usd']:.4f} for {t['calls']} model calls "
+          f"({t['failed']} failed), {t['input_tokens']} tokens in, {t['output_tokens']} out")
+    for title, key in (("By model", "by_model"), ("By assistant", "by_assistant"), ("By day", "by_day")):
+        print(f"\n{title}:")
+        for g in report[key]:
+            print(f"  {str(g['key']):<22} ${g['cost_usd']:<10.4f} {g['calls']:>4} calls, "
+                  f"avg {g['avg_input_tokens']} tokens sent per call")
+    return 0
+
+
+def cmd_chat(manager, assistant: str, message: str, conversation_id: str | None) -> int:
+    reply = _context(manager).chat.send(assistant, message, conversation_id)
+    print(reply["reply"])
+    print(f"\n[{reply['model']}: {reply['reason']}; ${reply['cost_usd']:.5f}; "
+          f"conversation {reply['conversation_id']}]")
+    for action in reply["actions"]:
+        print(f"  changed: {action}")
+    return 0
+
+
+def cmd_eval(manager, assistant: str | None) -> int:
+    from assistant.agents.evals import run_evals
+    report = run_evals(manager, db.init_db(manager.current), assistant=assistant)
+    for r in report["results"]:
+        print(f"{'PASS' if r['passed'] else 'FAIL'}  {r['assistant']:<9} {r['name']}"
+              + "".join(f"\n        {p}" for p in r["problems"]))
+    print(f"\n{report['passed']}/{report['total']} passed, ${report['cost_usd']:.4f}; prompt versions "
+          f"{report['prompt_versions']} (history: {manager.current.data_dir / 'evals.jsonl'})")
+    return 0 if report["passed"] == report["total"] else 1
+
+
 def cmd_serve(manager) -> int:
     import uvicorn
 
@@ -210,6 +287,18 @@ def main(argv: list[str] | None = None) -> int:
     p_jobs.add_argument("action", nargs="?", choices=["list", "retry", "cancel"], default="list")
     p_jobs.add_argument("job_id", nargs="?", type=int)
     p_jobs.add_argument("--status", choices=["queued", "running", "done", "dead", "cancelled", "dropped"])
+    p_model = sub.add_parser("model", help="show models; `model use ID` changes the default (checked)")
+    p_model.add_argument("action", nargs="?", choices=["show", "use"], default="show")
+    p_model.add_argument("model_id", nargs="?")
+    p_model.add_argument("--yes", action="store_true", help="accept the warnings (stronger / dearer model)")
+    p_usage = sub.add_parser("usage", help="what model calls cost")
+    p_usage.add_argument("--days", type=int, help="only the last N days")
+    p_chat = sub.add_parser("chat", help="ask an assistant")
+    p_chat.add_argument("assistant", choices=["general", "personal", "calendar", "tasks"])
+    p_chat.add_argument("message")
+    p_chat.add_argument("--conversation", help="continue this conversation id")
+    p_eval = sub.add_parser("eval", help="check the assistants against eval_cases.json (real model calls)")
+    p_eval.add_argument("--assistant", choices=["general", "personal", "calendar", "tasks"])
     sub.add_parser("new-token", help="print a random API token for .env")
     args = parser.parse_args(argv)
 
@@ -236,6 +325,14 @@ def main(argv: list[str] | None = None) -> int:
                 return cmd_retention(manager, args.apply, args.days_ahead)
             if args.command == "jobs":
                 return cmd_jobs(manager, args.action, args.job_id, args.status)
+            if args.command == "model":
+                return cmd_model(manager, args.action, args.model_id, args.yes)
+            if args.command == "usage":
+                return cmd_usage(manager, args.days)
+            if args.command == "chat":
+                return cmd_chat(manager, args.assistant, args.message, args.conversation)
+            if args.command == "eval":
+                return cmd_eval(manager, args.assistant)
             return cmd_seed_import(manager)
     except (SettingsError, DataError, FileNotFoundError, ValueError) as err:
         print(err, file=sys.stderr)  # a clear message, no traceback
