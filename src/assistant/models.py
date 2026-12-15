@@ -1,0 +1,133 @@
+"""Database tables (SQLAlchemy ORM). Only the data layer imports this file.
+
+The rest of the app works with the pydantic records in domain.py; the
+repositories in repository.py translate between the two.
+
+Relationship rules (enforced by foreign keys here, and by the repositories
+for soft deletes; see docs/M2-design.md):
+  project  -> tasks          deleted with the project (CASCADE)
+  project  -> notes, events  kept; only the link is cleared (SET NULL)
+  conversation -> messages   deleted with the conversation (CASCADE)
+"""
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.types import TypeDecorator
+
+
+class UTCDateTime(TypeDecorator):
+    """Store aware datetimes as fixed-width UTC text, read them back as aware.
+
+    SQLite has no real datetime type; SQLAlchemy's default silently DROPS the
+    time zone. This stores '2026-03-06T18:00:00.000000+00:00', which also
+    sorts correctly as text, so "older than" queries work.
+    """
+    impl = String(32)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            raise ValueError("refusing to store a datetime without a time zone")
+        return value.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+    def process_result_value(self, value: str | None, dialect):
+        return None if value is None else datetime.fromisoformat(value)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class RecordColumns:
+    """Columns every record table has (matches domain.Record)."""
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+    deleted_with: Mapped[str | None] = mapped_column(String(100), nullable=True)  # "projects/<id>"
+
+
+class ProjectRow(RecordColumns, Base):
+    __tablename__ = "projects"
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+
+
+class TaskRow(RecordColumns, Base):
+    __tablename__ = "tasks"
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    due: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True)
+
+
+class NoteRow(RecordColumns, Base):
+    __tablename__ = "notes"
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+
+
+class EventRow(RecordColumns, Base):
+    __tablename__ = "events"
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    start: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+    end: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    location: Mapped[str] = mapped_column(Text, default="")
+    all_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # added in 0002
+    project_id: Mapped[str | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+
+
+class ConversationRow(RecordColumns, Base):
+    __tablename__ = "conversations"
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+
+
+class MessageRow(RecordColumns, Base):
+    __tablename__ = "messages"
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class WorkflowRow(RecordColumns, Base):
+    __tablename__ = "workflows"
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    definition: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class MemoryRow(RecordColumns, Base):
+    __tablename__ = "memories"
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(Text, default="")
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+
+
+class HistoryRow(Base):
+    """One line per change to any record: who, when, what changed, and a full copy."""
+    __tablename__ = "record_history"
+    __table_args__ = (Index("ix_history_entity", "kind", "entity_id", "version"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)  # create/update/delete/undelete/restore
+    changed_fields: Mapped[list] = mapped_column(JSON, default=list)
+    snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)       # the record after this change
+    actor: Mapped[str] = mapped_column(String(64), nullable=False)    # "user", "seed-import", a job name...
+    at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
+
+
+# Note: the full-text index ("search_index", an FTS5 virtual table) is created
+# in migration 0001 with raw SQL, because SQLAlchemy has no FTS5 table type.
