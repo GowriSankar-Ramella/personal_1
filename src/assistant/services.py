@@ -11,7 +11,8 @@ methods, so a rule written here holds for every caller.
     # "task.completed"; the background worker runs them after the commit.
 
 AppContext also owns the M4 background machinery: the job queue, the
-scheduler, the worker and its limiter, uploads, the progress feed and the cache.
+scheduler, the worker and its limiter, uploads, the progress feed and the cache;
+and (M5) the model gateway and the chat service for the assistants.
 """
 import hashlib
 import os
@@ -342,8 +343,11 @@ class Services:
 class AppContext:
     """The running application's shared parts: settings, database, queue, worker, feed, cache."""
 
-    def __init__(self, settings_manager, engine):
+    def __init__(self, settings_manager, engine, providers: dict | None = None):
+        """providers: model providers by name; default = the real ones (tests pass fakes)."""
         from assistant import job_handlers  # noqa: F401  (registers the job kinds)
+        from assistant.agents.chat import ChatService   # also registers conversation.summarize
+        from assistant.llm.gateway import Gateway
         from assistant.scheduler import Scheduler
         from assistant.uploads import UploadService
         from assistant.worker import Worker
@@ -359,6 +363,9 @@ class AppContext:
         self.worker = Worker(self)
         self.queue.wake = self.worker.wake
         self.uploads = UploadService(self)
+        self.gateway = Gateway(engine, lambda: self.settings, providers, feed=self.feed,
+                               settings_manager=settings_manager)
+        self.chat = ChatService(self)
 
     @property
     def settings(self):

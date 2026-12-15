@@ -68,3 +68,46 @@ def make_file_tree(root: Path) -> Path:
         path.write_text(text, encoding="utf-8")
     (root / "workspace" / "scratch" / "photo.bin").write_bytes(bytes(range(256)) * 4)
     return root
+
+
+# ---- M5: an app whose models are fakes (no network, no key, no cost) --------------
+
+FAKE_KEY = "sk-ant-test-0123456789abcdefSECRET"
+
+
+@pytest.fixture
+def fake():
+    from assistant.llm.fake import FakeProvider
+    return FakeProvider()
+
+
+@pytest.fixture
+def llm_ctx(isolated, monkeypatch, fake):
+    """AppContext with fake models: 'fake-large' (default, medium tier) and 'fake-small' (fallback).
+
+    Model settings go into config.json (not env vars), because env vars outrank
+    config.json and would hide changes made through the app.
+    """
+    import json
+
+    from assistant.db import init_db
+    from assistant.llm.catalog import ModelInfo
+    from assistant.services import AppContext
+    monkeypatch.setenv("DA_ANTHROPIC_API_KEY", FAKE_KEY)
+    isolated.mkdir(parents=True, exist_ok=True)
+    (isolated / "config.json").write_text(json.dumps({
+        "default_model": "fake-large", "llm_fallback_models": ["fake-small"],
+        "llm_retry_wait_seconds": 0, "timezone": "Asia/Kolkata"}), encoding="utf-8")
+    manager = config.init_settings(env_file=None)
+    config.ensure_data_dirs(manager.current)
+    obs.configure(manager.current.runs_dir)
+    engine = init_db(manager.current)
+    ctx = AppContext(manager, engine, providers={"fake": fake})
+    ctx.gateway.sleep = lambda seconds: ctx.gateway.waits.append(seconds)
+    ctx.gateway.waits = []
+    ctx.gateway.catalog.add(ModelInfo("fake-large", "fake", "Fake large", 2.0, 10.0, tier=2))
+    ctx.gateway.catalog.add(ModelInfo("fake-small", "fake", "Fake small", 0.10, 0.50, tier=1))
+    ctx.gateway.catalog.add(ModelInfo("fake-huge", "fake", "Fake huge", 4.0, 20.0, tier=3))
+    yield ctx
+    ctx.stop_background()
+    engine.dispose()
