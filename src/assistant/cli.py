@@ -9,11 +9,14 @@
   retention             show the data-keeping rules and what would be removed
   retention --apply     remove it
   seed-import           load the seed data folder (seed_dir) into the database
+  serve                 start the local API on 127.0.0.1 (docs at /docs)
+  new-token             print a random API token to put in .env
 
 Any command accepts --set KEY=VALUE to override a setting for this run only.
 """
 import argparse
 import logging
+import secrets
 import sys
 
 from assistant import db, retention
@@ -141,6 +144,21 @@ def cmd_seed_import(manager) -> int:
     return 0
 
 
+def cmd_serve(manager) -> int:
+    import uvicorn
+
+    from assistant.api.app import create_app
+    s = manager.current
+    try:
+        require_api_key(s)
+    except SettingsError as err:
+        log.warning("%s AI features will not work until it is set.", err)
+    app = create_app(manager)
+    print(f"API on http://{s.host}:{s.port}  (docs: http://{s.host}:{s.port}/docs)  Ctrl+C to stop")
+    uvicorn.run(app, host=s.host, port=s.port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     # Windows consoles default to a legacy code page that cannot print e.g. Hindi.
     for stream in (sys.stdout, sys.stderr):
@@ -165,10 +183,18 @@ def main(argv: list[str] | None = None) -> int:
     p_ret.add_argument("--apply", action="store_true", help="really remove it")
     p_ret.add_argument("--days-ahead", type=int, default=0, help="show what expires within N days")
     sub.add_parser("seed-import", help="load the seed data folder into the database")
+    sub.add_parser("serve", help="start the local API")
+    sub.add_parser("new-token", help="print a random API token for .env")
     args = parser.parse_args(argv)
+
+    if args.command == "new-token":
+        print(f"DA_API_TOKEN={secrets.token_urlsafe(32)}")
+        return 0
 
     try:
         manager = startup(_parse_overrides(args.set))
+        if args.command == "serve":
+            return cmd_serve(manager)            # each request gets its own run
         with obs.run(f"cli.{args.command}"):
             if args.command == "check":
                 return cmd_check(manager)
