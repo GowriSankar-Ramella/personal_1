@@ -1,0 +1,9 @@
+Plain ASCII line for comparison.
+Café crème, naïve résumé, Ångström — accents and an em dash.
+केरल यात्रा की सूची: नारियल, चाय, नाव
+مرحبا بالعالم — right-to-left text
+Emoji: 🛫 flight lands 01:15 ✅ 👍🏽 family: 👨‍👩‍👧
+Zero​width​spaces and a non‑breaking hyphen
+Tab	separated	values and "quotes" and 'apostrophes' and \backslashes\
+Looks like a secret: api_key=sk-ant-FAKE0000000000000000 (invented)
+Mixed Hindi-English: kal ki meeting 10 baje hai, please confirm karo 🙏

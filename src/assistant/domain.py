@@ -1,0 +1,130 @@
+"""Shared project terms: the records the assistant works with.
+
+Every record carries `schema_version`. When a model changes shape in a later
+release, we add an upgrade step below, so data saved by an older release
+still opens ("a note she saved on the first day still has to open").
+
+Rules shared by all records:
+  - Times are timezone-aware (a time without a zone is rejected).
+  - Text is kept exactly as given (emoji, accents, any script), stored as UTF-8.
+"""
+import uuid
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Callable, ClassVar
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+class TaskStatus(str, Enum):
+    OPEN = "open"
+    DONE = "done"
+
+
+class Record(BaseModel):
+    """Fields every stored record has."""
+    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+
+    SCHEMA_VERSION: ClassVar[int] = 1  # overridden by each subclass; the CURRENT version
+
+    id: str = Field(default_factory=new_id)
+    schema_version: int = 1
+    created_at: AwareDatetime = Field(default_factory=utc_now)
+    updated_at: AwareDatetime = Field(default_factory=utc_now)
+
+    @model_validator(mode="after")
+    def _stamp_version(self):
+        # New objects are always saved in the current shape.
+        object.__setattr__(self, "schema_version", type(self).SCHEMA_VERSION)
+        return self
+
+
+class Note(Record):
+    SCHEMA_VERSION = 2
+    title: str = Field(min_length=1, max_length=500)
+    body: str = ""
+    tags: list[str] = []
+
+
+class Task(Record):
+    SCHEMA_VERSION = 1
+    title: str = Field(min_length=1, max_length=500)
+    status: TaskStatus = TaskStatus.OPEN
+    due: AwareDatetime | None = None
+    notes: str = ""
+
+
+class Event(Record):
+    SCHEMA_VERSION = 1
+    title: str = Field(min_length=1, max_length=500)
+    start: AwareDatetime
+    end: AwareDatetime
+    timezone: str = "Asia/Kolkata"  # the zone the user thinks in for this event
+    location: str = ""
+
+    @field_validator("timezone")
+    @classmethod
+    def _real_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            # ZoneInfo raises a KeyError-type error; pydantic only reports ValueError nicely.
+            raise ValueError(f"unknown time zone '{value}'")
+        return value
+
+    @model_validator(mode="after")
+    def _end_after_start(self):
+        if self.end <= self.start:
+            raise ValueError("event end must be after its start")
+        return self
+
+    def local_start(self) -> datetime:
+        return self.start.astimezone(ZoneInfo(self.timezone))
+
+    def local_end(self) -> datetime:
+        return self.end.astimezone(ZoneInfo(self.timezone))
+
+
+class Message(Record):
+    SCHEMA_VERSION = 1
+    conversation_id: str
+    role: str = Field(pattern="^(user|assistant|system)$")
+    content: str = Field(max_length=200_000)
+
+
+# ---- Upgrades between schema versions --------------------------------------
+# UPGRADES[(ModelName, from_version)] turns a dict of that version into the next.
+
+def _note_v1_to_v2(data: dict) -> dict:
+    # Release 1 stored the note text as "text" and had no tags.
+    data = dict(data)
+    data["body"] = data.pop("text", "")
+    data.setdefault("tags", [])
+    return data
+
+
+UPGRADES: dict[tuple[str, int], Callable[[dict], dict]] = {
+    ("Note", 1): _note_v1_to_v2,
+}
+
+
+def load_record(model: type[Record], data: dict) -> Record:
+    """Open stored data of any older version as the current model."""
+    version = data.get("schema_version", 1)
+    if version > model.SCHEMA_VERSION:
+        raise ValueError(f"{model.__name__} was saved by a newer version of the app "
+                         f"(schema {version}, this app knows up to {model.SCHEMA_VERSION}). Please upgrade.")
+    while version < model.SCHEMA_VERSION:
+        data = UPGRADES[(model.__name__, version)](data)
+        version += 1
+        data["schema_version"] = version
+    return model.model_validate(data)

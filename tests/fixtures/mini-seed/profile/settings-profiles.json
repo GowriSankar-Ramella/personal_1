@@ -1,0 +1,8 @@
+{
+  "_about": "Made-up stand-in for seed-data/profile/settings-profiles.json, used by tests on machines without the seed data.",
+  "profiles": [
+    {"name": "default", "settings": {"timezone": "Asia/Kolkata", "log_level": "INFO", "retention_days": 365}},
+    {"name": "travel-london", "settings": {"timezone": "Europe/London", "log_level": "info"}},
+    {"name": "priya-typo", "settings": {"timezone": "Asia/Kolkatta", "log_levle": "DEBUG"}}
+  ]
+}
