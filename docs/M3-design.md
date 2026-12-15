@@ -7,7 +7,7 @@ HTTP client ─> middleware (run id, limits) ─> routes.py (auth, If-Match, Ide
                                                    │
 agents (M5), jobs (M4) ─────────────────────────> services.py (rules) ─> Store (M2) ─> SQLite
                                                    │                  └> Boundary ─> files
-                                                   └─ after commit ─> HookRunner ─> local scripts
+                                                   └─ same transaction ─> hook.deliver jobs ─> worker (M4) ─> local scripts
 ```
 
 ## Requirement map

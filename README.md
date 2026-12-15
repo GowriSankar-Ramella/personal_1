@@ -49,6 +49,12 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `rate_limit_per_minute` | `300` | **yes** |
 | `max_request_bytes`, `max_file_bytes` | `1000000`, `5000000` | **yes** |
 | `hooks` | none | **yes** (edit `config.json`; not through the API) |
+| `max_background_jobs` | `2` | **yes** |
+| `job_max_attempts` | `5` | **yes** |
+| `job_retry_base_seconds`, `job_retry_max_seconds` | `5`, `900` | **yes** |
+| `paused_job_kinds` | none | **yes** (for example `["import.seed"]`) |
+| `missed_grace_minutes` | `10` | **yes** |
+| `max_upload_bytes` | `50000000` | **yes** |
 
 Environment variable names are the setting name in capitals with a `DA_` prefix, for example `DA_RETENTION_DAYS`.
 
@@ -63,7 +69,7 @@ assistant where
 ```
 
 - `logs/assistant.log`: one JSON object per line, with secrets removed. The console shows the same entries in readable form.
-- `runs/YYYY-MM-DD/<time>_<name>_<run_id>.jsonl`: the observability records. There is one file per run (a command, and later one API request, job or agent run). Every line has `ts`, `run_id`, `event`, `status`, `duration_ms`, `cost_usd` and `details`. Log lines carry the same `run_id`, so you can go from a log line to its run file.
+- `runs/YYYY-MM-DD/<time>_<name>_<run_id>.jsonl`: the observability records. There is one file per run: a command, an API request, one attempt of a background job, a stream, and later an agent run. Every line has `ts`, `run_id`, `event`, `status`, `duration_ms`, `cost_usd` and `details`. Log lines carry the same `run_id`, so you can go from a log line to its run file.
 
 ## Your data (M2)
 
@@ -110,6 +116,29 @@ File endpoints take a workspace name and a path inside it (`GET /api/v2/files/wo
 
 Repeating events use iCalendar rules (`"rrule": "FREQ=WEEKLY;BYDAY=MO"`) and keep their local time across clock changes. Use `/events/{id}/occurrences/move` or `/cancel` to change a single week, and `GET /api/v2/calendar?start=...&end=...` to read the expanded calendar.
 
+## Background work (M4)
+
+`assistant serve` also runs the scheduler and the background worker. Slow work never blocks a request. It becomes a **job**: the request answers `202 Accepted`, and you follow the job on the feed.
+
+- **One live feed:** WebSocket `ws://127.0.0.1:8765/api/v2/feed?topics=jobs,uploads`, sending the header `Authorization: Bearer <token>`. Browsers send the sub-protocols `bearer, <token>` instead. Add `since=<seq>` after reconnecting to get what you missed.
+- **Jobs:**
+  - `GET /api/v2/jobs?status=dead` lists jobs; `GET /api/v2/queue` shows counts, what runs now and what is paused.
+  - `POST /api/v2/jobs/{id}/cancel` and `.../retry` act on one job.
+  - Every job has a `reason`, such as "running late…", "retrying in 10s…" or "dropped: …".
+  - From the command line: `assistant jobs`, `assistant jobs retry 12`.
+- **Schedules:** `POST /api/v2/schedules` with `{"kind": "reminder" | "daily_briefing", "name", "start": "2026-12-21T07:00", "timezone": "local", "rrule": "FREQ=DAILY", "text": "..."}`.
+  - `"local"` follows your `timezone` setting when you travel.
+  - Repeats keep their clock time across daylight-saving changes.
+  - `GET /api/v2/briefing/latest` returns the morning briefing.
+  - When the app was off, reminders run late, briefings merge into one, and "starting soon" alerts are dropped (with a record of why).
+- **Uploads that resume:**
+  - `POST /api/v2/uploads {"workspace", "folder", "filename", "size", "sha256"?}`.
+  - Then `PUT /api/v2/uploads/{id}` with the header `Upload-Offset: <bytes sent so far>` and the next piece as the body.
+  - After an interruption, `GET /api/v2/uploads/{id}` gives `received`; continue from there.
+  - Files are checked (the content must match the type; no programs or zip bombs) before they appear in the workspace.
+- **Imports:** `POST /api/v2/imports {"source": "seed"}` or `{"source": "workspace", "workspace", "path"}`. Cancel with `POST /api/v2/jobs/{id}/cancel`; running it again continues without duplicates.
+- **Streaming:** `GET /api/v2/briefing/stream` sends the briefing word by word as Server-Sent Events. To stop, close the connection or `POST /api/v2/streams/{id}/stop`.
+
 ## Tests and demo
 
 ```powershell
@@ -117,6 +146,7 @@ pytest                          # runs offline and never reads your .env or your
 python scripts/demo_m1.py       # M1 walkthrough in a throw-away data folder
 python scripts/demo_m2.py       # M2: import, search, history/restore, merge/conflict, trash, retention
 python scripts/demo_m3.py       # M3: token, retries, boundary, stale tab, hooks, repeats + clock change, v1/v2, rate limit
+python scripts/demo_m4.py       # M4: stop a stream, resumed + rejected uploads, a weekend away (late/merged/dropped), failing job, feed
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
