@@ -1,0 +1,9 @@
+{
+  "_about": "Made-up stand-in for seed-data/notes/notes.json (shape assumed).",
+  "notes": [
+    {"id": "n-001", "title": "Alpha connector plan", "body": "Kestrel connector needs the regional extract before 18 March. Ask Vikram.", "tags": ["alpha", "vendor"], "project": "Alpha", "created_at": "2026-01-12T10:00:00+05:30"},
+    {"id": "n-002", "title": "Beacon interim report — outline", "body": "Forecast accuracy (MAPE), promo effects, Helio Foods feedback.", "tags": "beacon, report", "project": "Beacon", "created_at": "2026-02-02T18:30:00"},
+    {"id": "n-003", "title": "Kerala trip", "body": "केरल यात्रा की सूची: houseboat, café at Fort Kochi", "created_at": "2026-02-20"},
+    {"id": "n-004", "title": "", "body": "A note with no title — should be skipped and reported."}
+  ]
+}

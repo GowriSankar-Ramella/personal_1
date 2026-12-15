@@ -1,0 +1,8 @@
+{
+  "_about": "Made-up stand-in for seed-data/tasks/tasks.json (shape assumed).",
+  "tasks": [
+    {"id": "t-001", "title": "Send Beacon interim report to Helio", "status": "open", "due": "2026-03-13", "project": "Beacon"},
+    {"id": "t-002", "title": "Book Kochi houseboat", "status": "completed", "due": "2026-02-28T17:00:00+05:30"},
+    {"id": "t-003", "title": "Review Alpha risk register", "status": "todo", "project": "Alpha", "notes": "Reopened after steering meeting"}
+  ]
+}

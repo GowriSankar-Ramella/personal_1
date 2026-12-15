@@ -1,0 +1,8 @@
+{
+  "id": "c09",
+  "title": "Morning greeting",
+  "messages": [
+    {"role": "user", "content": "Good morning! What's on today?", "timestamp": "2026-03-05T08:01:00+05:30"},
+    {"role": "assistant", "content": "Morning, Meera. Alpha steering at 3 pm and the Beacon report is due Friday.", "timestamp": "2026-03-05T08:01:05+05:30"}
+  ]
+}
