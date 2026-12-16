@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 
 from assistant.api.background import build_background_router, build_feed_router
 from assistant.api.errors import install_error_handlers
+from assistant.api.knowledge_routes import build_knowledge_router
 from assistant.api.llm_routes import build_llm_router
 from assistant.api.middleware import RateLimiter, install_middleware
 from assistant.api.routes import build_router
@@ -75,6 +76,7 @@ def create_app(settings_manager=None, engine=None, background: bool = True, prov
     app.include_router(build_background_router())
     app.include_router(build_feed_router())
     app.include_router(build_llm_router())
+    app.include_router(build_knowledge_router())
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:

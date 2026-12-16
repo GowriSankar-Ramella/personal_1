@@ -16,9 +16,16 @@
   model                 show the default model, fallbacks and the model catalog with prices
   model use ID [--yes]  change the default model (checked first; --yes accepts warnings)
   usage [--days N]      what model calls cost, by model, assistant and day
-  chat NAME MESSAGE     ask an assistant (general, personal, calendar, tasks);
-                        --conversation ID continues a conversation
+  chat NAME MESSAGE     ask an assistant (general, personal, calendar, tasks, docs, research,
+                        tables); --conversation ID continues a conversation
   eval [--assistant N]  run the assistant checks in eval_cases.json (real model calls)
+  knowledge ACTION      your documents (M6):
+      add WORKSPACE [PATH] [--exclude PATTERN]   index a folder (runs now)
+      index [ID...]          look for changed files now        status / documents
+      search WORDS [--explain] [--assistant NAME]                check / repair
+      rebuild [--from-files]  recover a damaged index          remove ID
+      eval [--questions FILE] [--history]  retrieval quality    conflicts [--scan] [--dismiss ID]
+      setup-model            download the local MiniLM embedding model (once)
   new-token             print a random API token to put in .env
 
 Any command accepts --set KEY=VALUE to override a setting for this run only.
@@ -31,7 +38,7 @@ import sys
 from pydantic import SecretStr
 
 from assistant import db, retention
-from assistant.config import (RELOADABLE, SettingsError, ensure_data_dirs, init_settings,
+from assistant.config import (ASSISTANTS, RELOADABLE, SettingsError, ensure_data_dirs, init_settings,
                               require_api_key, save_config_value)
 from assistant.logging_setup import set_log_level, setup_logging
 from assistant.observability import obs
@@ -246,6 +253,145 @@ def cmd_eval(manager, assistant: str | None) -> int:
     return 0 if report["passed"] == report["total"] else 1
 
 
+def _run_knowledge_jobs(ctx) -> None:
+    """The CLI has no background worker: run the queued knowledge jobs now, in this window.
+    Ctrl+C (or a crash) leaves the job to be resumed later; nothing done so far is lost."""
+    ran = ctx.worker.run_until_idle(kinds={"knowledge.index", "knowledge.rebuild", "knowledge.conflicts"})
+    for job in ctx.queue.list(limit=ran or 1):
+        if job["kind"].startswith("knowledge."):
+            print(f"job #{job['id']} {job['kind']}: {job['status']}"
+                  + (f" ({job['last_error']})" if job["status"] != "done" and job["last_error"] else ""))
+            if job.get("result"):
+                print("  " + ", ".join(f"{k} {v}" for k, v in job["result"].items() if v))
+
+
+def cmd_knowledge(manager, args) -> int:
+    import json
+    from pathlib import Path
+
+    from assistant.knowledge.embedder import setup_model
+    from assistant.knowledge.retrieval import Retriever, eval_history, record_eval, run_eval
+    action = args.action
+    if action == "setup-model":
+        print("Downloading the MiniLM embedding model once (about 80 MB) ...")
+        folder = setup_model(manager.current)
+        print(f"Ready in {folder}. Re-index or run `assistant knowledge rebuild` to use it "
+              "(knowledge_embedder=auto picks it up).")
+        return 0
+    ctx = _context(manager)
+    kb = ctx.knowledge
+    try:
+        if action == "add":
+            if not args.args:
+                raise SettingsError("knowledge add WORKSPACE [PATH] [--exclude PATTERN ...]")
+            source = kb.add_source(args.args[0], args.args[1] if len(args.args) > 1 else "", args.exclude)
+            print(f"Added folder {source['id']}: {source['workspace']}/{source['path']}")
+            with ctx.unit_of_work() as svc:
+                ctx.queue.enqueue(svc.store.session, "knowledge.index", {"source_id": source["id"]},
+                                  dedupe_key=f"knowledge.index:{source['id']}", reason="folder added")
+            _run_knowledge_jobs(ctx)
+        elif action == "index":
+            ids = args.args or [x["id"] for x in kb.sources()]
+            with ctx.unit_of_work() as svc:
+                for source_id in ids:
+                    kb.source(source_id)
+                    ctx.queue.enqueue(svc.store.session, "knowledge.index", {"source_id": source_id},
+                                      dedupe_key=f"knowledge.index:{source_id}", reason="asked for")
+            _run_knowledge_jobs(ctx)
+        elif action == "remove":
+            for source_id in args.args:
+                kb.source(source_id)
+                kb.remove_source(source_id)
+                print(f"Forgot folder {source_id} (the files themselves are untouched).")
+        elif action == "status":
+            st = kb.status()
+            print(f"Embedder: {st['embedder']} (setting {st['embedder_setting']}; MiniLM model "
+                  f"{'downloaded' if st['model_ready'] else 'not downloaded'})")
+            print(f"Documents: {st['documents']}   passages {st['passages']}   vectors {st['vectors']}"
+                  f"   {'in step' if st['in_step'] else 'NOT in step: run `assistant knowledge repair`'}")
+            print(f"Open conflicts: {st['open_conflicts']}   documents with several versions: "
+                  f"{st['version_groups']} group(s)")
+            for src in st["sources"]:
+                print(f"  folder {src['id']}  {src['workspace']}/{src['path']}  last indexed "
+                      f"{src['last_indexed_at'] or 'never'}{'' if src['visible'] else '  (OUTSIDE the boundary now)'}")
+            for d in st["not_indexed"]:
+                print(f"  not indexed: {d['path']}  [{d['status']}] {d['detail']}")
+            for j in st["jobs"]:
+                print(f"  job #{j['id']} {j['kind']} {j['status']} {j['reason']}")
+        elif action == "documents":
+            for d in kb.documents(status=args.status):
+                print(f"{d.status:<10} {d.kind:<9} {d.chunks:>4}  {d.workspace}/{d.path}"
+                      + (f"  (versions: {d.version_group[:8]})" if d.version_group else "")
+                      + (f"\n           {d.detail}" if d.detail else ""))
+        elif action == "search":
+            result = Retriever(kb, ctx.queue).search(" ".join(args.args), args.assistant)
+            print(("Answerable: " if result.answerable else "NOT answerable: ") + result.reason)
+            for n, h in enumerate(result.hits, 1):
+                print(f"\n#{n} {h.score:.3f}  {h.workspace}/{h.path}  {h.location}" + ("  [STALE]" if h.stale else ""))
+                print("    " + " ".join(h.text.split())[:240])
+                if args.explain:
+                    for reason in h.why:
+                        print(f"    - {reason}")
+                for c in h.conflicts:
+                    print(f"    ! disagrees with {c['other_path']}: {c['other_says'][:120]}")
+        elif action == "check":
+            report = kb.check()
+            print("Healthy." if report["healthy"] else "Problems found (run `assistant knowledge repair`):")
+            for p in report["problems"]:
+                print(f"  {p['kind']}: {p['detail']}")
+            return 0 if report["healthy"] else 1
+        elif action == "repair":
+            report = kb.repair()
+            print("\n".join(report["done"]) or "Nothing needed repairing.")
+            if report["needs_rebuild"]:
+                print(report["detail"])
+                return 1
+        elif action == "rebuild":
+            with ctx.unit_of_work() as svc:
+                ctx.queue.enqueue(svc.store.session, "knowledge.rebuild", {"from_files": args.from_files},
+                                  dedupe_key="knowledge.rebuild")
+            _run_knowledge_jobs(ctx)
+        elif action == "eval":
+            path = manager.current.data_dir / "retrieval_evals.jsonl"
+            if args.history:
+                for row in eval_history(path):
+                    print(f"{row['at'][:16]}  score {row['score']:.3f}  hit@{row['k']} {row['hit_at_k']:.2f}  "
+                          f"mrr {row['mrr']:.2f}  answerable {row['answerable_accuracy']:.2f}  {row['config']}")
+                return 0
+            qfile = Path(args.questions) if args.questions else manager.current.knowledge_dir / "questions.json"
+            if not qfile.exists():
+                raise SettingsError(f"no question set at {qfile}; see docs/M6-design.md (retrieval eval)")
+            questions = json.loads(qfile.read_text(encoding="utf-8"))
+            result = record_eval(path, run_eval(kb, questions, args.k), questions)
+            for row in result["details"]:
+                ok = (row["first_relevant_rank"] is not None) if row["expected_answerable"] \
+                    else not row["said_answerable"]
+                print(f"{'ok ' if ok else 'BAD'} {row['question'][:60]:<60} rank {row['first_relevant_rank']}")
+            print(f"\nscore {result['score']:.3f} (hit@{result['k']} {result['hit_at_k']:.2f}, mrr {result['mrr']:.2f}, "
+                  f"answerable {result['answerable_accuracy']:.2f})")
+            if "change" in result:
+                print(f"vs {result['previous']['at'][:16]}: {result['change']:+.3f} -> {result['verdict']}")
+        elif action == "conflicts":
+            if args.dismiss:
+                kb.set_conflict_status(args.dismiss, "dismissed")
+                print(f"Conflict {args.dismiss} dismissed.")
+                return 0
+            if args.scan:
+                with ctx.unit_of_work() as svc:
+                    ctx.queue.enqueue(svc.store.session, "knowledge.conflicts", {"limit": args.k or 10},
+                                      dedupe_key="knowledge.conflicts")
+                _run_knowledge_jobs(ctx)
+            found = kb.conflicts("open")
+            if not found:
+                print("No open conflicts.")
+            for c in found:
+                print(f"#{c['id']} [{c['kind']}] {c['topic']}\n    {c['a']['path']}: {c['a']['claim']}\n"
+                      f"    {c['b']['path']}: {c['b']['claim']}")
+        return 0
+    finally:
+        kb.close()
+
+
 def cmd_serve(manager) -> int:
     import uvicorn
 
@@ -297,11 +443,25 @@ def main(argv: list[str] | None = None) -> int:
     p_usage = sub.add_parser("usage", help="what model calls cost")
     p_usage.add_argument("--days", type=int, help="only the last N days")
     p_chat = sub.add_parser("chat", help="ask an assistant")
-    p_chat.add_argument("assistant", choices=["general", "personal", "calendar", "tasks"])
+    p_chat.add_argument("assistant", choices=sorted(ASSISTANTS))
     p_chat.add_argument("message")
     p_chat.add_argument("--conversation", help="continue this conversation id")
     p_eval = sub.add_parser("eval", help="check the assistants against eval_cases.json (real model calls)")
     p_eval.add_argument("--assistant", choices=["general", "personal", "calendar", "tasks"])
+    p_kb = sub.add_parser("knowledge", help="your documents: add a folder, index, search, check, eval ...")
+    p_kb.add_argument("action", choices=["add", "index", "remove", "status", "documents", "search", "check",
+                                         "repair", "rebuild", "eval", "conflicts", "setup-model"])
+    p_kb.add_argument("args", nargs="*", help="add: WORKSPACE [PATH]; index/remove: folder ids; search: words")
+    p_kb.add_argument("--exclude", action="append", default=[], metavar="PATTERN", help="add: leave these out")
+    p_kb.add_argument("--assistant", choices=sorted(ASSISTANTS), help="search as this assistant would")
+    p_kb.add_argument("--explain", action="store_true", help="search: say why each passage ranked there")
+    p_kb.add_argument("--status", help="documents: only this status (indexed, needs_ocr, failed ...)")
+    p_kb.add_argument("--from-files", action="store_true", help="rebuild: re-read every file")
+    p_kb.add_argument("--questions", help="eval: the question set (default: <data>/knowledge/questions.json)")
+    p_kb.add_argument("--history", action="store_true", help="eval: show earlier scores")
+    p_kb.add_argument("--k", type=int, help="eval: passages per question; conflicts --scan: pairs to check")
+    p_kb.add_argument("--scan", action="store_true", help="conflicts: ask the model about similar passages")
+    p_kb.add_argument("--dismiss", type=int, metavar="ID", help="conflicts: dismiss one")
     sub.add_parser("new-token", help="print a random API token for .env")
     args = parser.parse_args(argv)
 
@@ -336,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
                 return cmd_chat(manager, args.assistant, args.message, args.conversation)
             if args.command == "eval":
                 return cmd_eval(manager, args.assistant)
+            if args.command == "knowledge":
+                return cmd_knowledge(manager, args)
             return cmd_seed_import(manager)
     except (SettingsError, DataError, FileNotFoundError, ValueError) as err:
         print(err, file=sys.stderr)  # a clear message, no traceback
