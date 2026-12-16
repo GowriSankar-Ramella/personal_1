@@ -14,8 +14,8 @@ __pycache__/
 
 # Local user data (in case someone points DA_DATA_DIR inside the project)
 data/
-runs/
-logs/
+/runs/
+/logs/
 *.db
 *.sqlite3
 chroma/
