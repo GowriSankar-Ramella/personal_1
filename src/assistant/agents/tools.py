@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.tools import StructuredTool
 from pydantic import ValidationError
 
-from assistant.domain import Memory, TaskStatus
+from assistant.domain import TaskStatus
 from assistant.repository import DataError, NotFoundError
 
 MAX_LISTED = 25
@@ -92,26 +92,37 @@ class ToolBox:
     # ---- memories (all assistants) ----------------------------------------------
 
     def memories(self) -> list[str]:
-        with self.ctx.unit_of_work() as svc:
-            return [m.content for m in svc.store.memories.list(limit=100)]
+        return self.ctx.memory.for_prompt()
 
-    def remember(self, fact: str) -> str:
+    def remember(self, fact: str, key: str = "", kind: str = "fact") -> str:
         source = f"conversation:{self.conversation_id}" if self.conversation_id else f"assistant:{self.assistant}"
-        with self.ctx.unit_of_work() as svc:
-            memory = svc.store.memories.add(Memory(content=fact, source=source), self.actor)
-        self._did("remembered", memory_id=memory.id, fact=fact)
-        return f"Saved. I will remember: {fact} (memory id {memory.id})"
+        outcome = self.ctx.memory.remember(fact, key=key, kind=kind if kind in ("fact", "preference", "instruction")
+                                           else "fact", source=source, actor=self.actor)
+        if outcome["action"] == "blocked":
+            return "The user asked never to keep this. Nothing was saved."
+        memory = outcome["memory"]
+        self._did("remembered", memory_id=memory["id"], fact=memory["content"], outcome=outcome["action"])
+        return (f"{outcome['action'].capitalize()}. I will remember: {memory['content']} (memory id {memory['id']})"
+                + (f"; it replaced {', '.join(outcome['replaced'])}" if outcome.get("replaced") else ""))
 
     def list_memories(self) -> str:
-        with self.ctx.unit_of_work() as svc:
-            items = [{"id": m.id, "fact": m.content, "source": m.source} for m in svc.store.memories.list(limit=100)]
+        items = [{"id": m["id"], "fact": m["content"], "status": m["status"], "confidence": m["confidence"],
+                  "source": m["source"]} for m in self.ctx.memory.list()]
         return json.dumps(items, ensure_ascii=False) if items else "Nothing remembered yet."
 
-    def forget(self, memory_id: str) -> str:
-        with self.ctx.unit_of_work() as svc:
-            memory = svc.store.memories.delete(memory_id, self.actor)     # to the trash: can be restored
-        self._did("forgot", memory_id=memory_id, fact=memory.content)
-        return f"Forgotten: {memory.content}"
+    def why_do_you_believe(self, memory_id: str) -> str:
+        return self.ctx.memory.explain(memory_id)["explanation"]
+
+    def correct_memory(self, memory_id: str, fact: str) -> str:
+        memory = self.ctx.memory.correct(memory_id, fact, actor=self.actor)
+        self._did("corrected memory", memory_id=memory_id, fact=memory["content"])
+        return f"Corrected: {memory['content']}"
+
+    def forget(self, memory_id: str, never_keep: bool = False) -> str:
+        fact = self.ctx.memory.get(memory_id)["content"]
+        outcome = self.ctx.memory.forget(memory_id, never_keep=never_keep, actor=self.actor)
+        self._did("forgot", memory_id=memory_id, fact=fact, never_keep=never_keep)
+        return f"Forgotten: {fact} ({outcome['message']})"
 
     # ---- search (personal) ------------------------------------------------------
 
@@ -344,11 +355,18 @@ class ToolBox:
     def for_assistant(self) -> list[StructuredTool]:
         t = self.tool
         remember = t(self.remember, "Save a lasting fact or preference about the user, e.g. "
-                                    "'never schedule meetings on Fridays'. All assistants will see it.")
+                                    "'never schedule meetings on Fridays'. All assistants will see it. key: the "
+                                    "question it answers in snake_case (e.g. 'home_city'), so a new answer "
+                                    "replaces the old one. kind: fact, preference or instruction.")
         tools = [remember]
         if self.assistant == "personal":
             tools += [t(self.list_memories, "List everything remembered about the user, with ids."),
-                      t(self.forget, "Forget one remembered fact, by its memory id (from list_memories)."),
+                      t(self.why_do_you_believe, "Explain why a memory is believed: its sources, quotes, "
+                                                 "confidence and conflicts. memory_id from list_memories."),
+                      t(self.correct_memory, "Replace a remembered fact with the user's correction."),
+                      t(self.forget, "Forget one remembered fact, by its memory id (from list_memories). "
+                                     "never_keep=true when the user never wants it kept: removed for good and "
+                                     "not learned again."),
                       t(self.search, "Search the user's tasks, events and notes by words.")]
         if self.assistant == "tasks":
             tools += [t(self.list_tasks, "List tasks. status: 'open' (default), 'done' or 'all'."),

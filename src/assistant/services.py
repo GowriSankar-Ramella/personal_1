@@ -12,7 +12,8 @@ methods, so a rule written here holds for every caller.
 
 AppContext also owns the M4 background machinery: the job queue, the
 scheduler, the worker and its limiter, uploads, the progress feed and the cache;
-and (M5) the model gateway and the chat service for the assistants.
+and (M5) the model gateway and the chat service for the assistants; (M7) multi-step runs
+and long-term memory.
 """
 import hashlib
 import os
@@ -349,6 +350,8 @@ class AppContext:
         from assistant.agents.chat import ChatService   # also registers conversation.summarize
         from assistant.knowledge import indexer  # noqa: F401  (registers the knowledge.* jobs)
         from assistant.knowledge.store import KnowledgeBase
+        from assistant.memory import MemoryService       # also registers memory.learn / memory.maintain
+        from assistant.runs import RunService             # also registers run.execute, commitments.review
         from assistant.llm.gateway import Gateway
         from assistant.scheduler import Scheduler
         from assistant.uploads import UploadService
@@ -369,6 +372,8 @@ class AppContext:
                                settings_manager=settings_manager)
         self.knowledge = KnowledgeBase(engine, lambda: self.settings)
         self.chat = ChatService(self)
+        self.memory = MemoryService(self)
+        self.runs = RunService(self)
 
     @property
     def settings(self):
@@ -389,6 +394,7 @@ class AppContext:
     def stop_background(self) -> None:
         self.worker.stop()
         self.knowledge.close()          # let go of the vector store's files
+        self.runs.close()               # and of the run checkpoints file
 
 
 __all__ = ["AppContext", "Services", "OutsideBoundaryError", "PreconditionRequired", "PreconditionFailed",

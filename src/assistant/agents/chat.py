@@ -197,6 +197,7 @@ class ChatService:
                                        {"conversation_id": turn.conversation.id},
                                        dedupe_key=f"summarize:{turn.conversation.id}",
                                        reason="older messages no longer fit in the context")
+            self.ctx.memory.schedule_learning(svc.store.session, turn.conversation.id)
         return {"conversation_id": turn.conversation.id, "message_id": saved.id, "reply": saved.content} | meta
 
     @staticmethod
