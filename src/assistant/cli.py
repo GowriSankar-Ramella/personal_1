@@ -28,6 +28,8 @@ import logging
 import secrets
 import sys
 
+from pydantic import SecretStr
+
 from assistant import db, retention
 from assistant.config import (RELOADABLE, SettingsError, ensure_data_dirs, init_settings,
                               require_api_key, save_config_value)
@@ -66,7 +68,8 @@ def cmd_check(manager) -> int:
     print("Settings are valid.\n")
     for name in type(s).model_fields:
         value = getattr(s, name)
-        shown = ("set" if value else "NOT SET") if "key" in name or "token" in name else value
+        secret = isinstance(value, SecretStr) or type(s).model_fields[name].annotation == SecretStr | None
+        shown = ("set" if value else "NOT SET") if secret else value      # secrets: only whether they're set
         when = "live" if name in RELOADABLE else "restart"
         print(f"  {name:<18} = {shown}   ({when})")
     print(f"\n  seed data found: {s.seed_dir.exists()}")
