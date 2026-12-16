@@ -324,6 +324,67 @@ Ask docs "What do my documents say about ...?"
 
 ---
 
+## 9c. M7: meetings, presentations, emails, memory (real calls to Claude)
+
+**Tell it who you are** (meeting tasks are created only for your own actions and for actions nobody owns):
+
+```powershell
+assistant config-set user_name "Omar Haddad"
+assistant config-set user_aliases '["Omar"]'
+```
+
+**A meeting.** Save a transcript as `notes.txt` with lines like `Lena: I'll send the budget by Friday.` (a time like `[09:01]` in front is fine).
+
+```powershell
+assistant run meeting notes.txt --title "Weekly" --held-on 2026-12-15   # owners, sources, your tasks
+assistant run meeting notes.txt --title "Weekly" --held-on 2026-12-15   # again: "nothing was created twice"
+assistant commitments                    # open promises, who made them, the line they said it in
+assistant commitments --trends           # recurring topics, promises kept, slipping work
+assistant runs steps RUN_ID              # every saved step and what it changed
+```
+
+**A presentation**, then a branch in another template, compared:
+
+```powershell
+"Sign-ups: Sep 120, Oct 180, Nov 260" | Set-Content data.md
+assistant run presentation "Launch plan" --template talk --brand northwind --text-file data.md
+assistant runs show RUN_ID               # prints "N slides -> C:\...\flows\artifacts\RUN_ID.html"
+start C:\...\flows\artifacts\RUN_ID.html  # opens in the browser; arrow keys move, "n" shows speaker notes
+assistant runs steps RUN_ID              # copy the step whose "next" is outline
+assistant runs branch RUN_ID --step STEP_ID --change template=workshop
+assistant runs compare RUN_ID BRANCH_ID
+```
+
+**Restart in the middle** (server running): start a presentation with the API, stop the server (Ctrl+C) while the feed shows `wrote slide 2`, start it again. After the job's lease runs out (`job_lease_seconds`), the run continues; `runs steps` shows the earlier slides were not written again.
+
+```powershell
+$r = Invoke-RestMethod "$base/api/v2/runs/presentation" -Method Post -Headers $h -ContentType "application/json" -Body '{"input":{"topic":"Launch plan","slides":10}}'
+Invoke-RestMethod "$base/api/v2/runs/$($r.run.id)" -Headers $h
+```
+
+**An email.** Save an email (with `From:` and `Subject:` lines) as `mail.txt`, put a made-up password or card number `4111 1111 1111 1111` in it.
+
+```powershell
+assistant run email mail.txt --say "yes to Tuesday"     # flags, a draft; "Nothing was sent"
+assistant runs steps RUN_ID                             # the "screen" step's state shows [CARD-1], not the number
+```
+
+**Memory.**
+
+```powershell
+assistant chat personal "Remember that I live in Lisbon"
+assistant memory add Lives in Porto --key home_city      # a new answer replaces the old one
+assistant memory list --all
+assistant memory why MEMORY_ID                          # sources, quotes, confidence, conflicts
+assistant memory forget MEMORY_ID --never-keep
+assistant memory overview
+assistant memory maintain                               # merge, expire, stale, conflicts, documents (if indexed)
+```
+
+Memories are also learned in the background from your own chat messages, 10 minutes after a conversation goes quiet (server running).
+
+---
+
 ## 10. Demos without a server
 
 Each demo uses its own throw-away data folder and fake data. M5's demo uses fake models (no key, no cost).
@@ -335,6 +396,7 @@ python scripts/demo_m3.py
 python scripts/demo_m4.py
 python scripts/demo_m5.py
 python scripts/demo_m6.py
+python scripts/demo_m7.py
 ```
 
 ## 11. Stopping

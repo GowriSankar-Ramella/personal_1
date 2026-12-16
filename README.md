@@ -196,6 +196,25 @@ The assistants can answer from your own files, with sources, inside the workspac
 - **A damaged index:** `assistant knowledge check`, then `repair`. For a full start-over, use `rebuild` (vectors only) or `rebuild --from-files` (re-reads everything).
 - **Better or worse than last month?** Write your questions to `<data folder>/knowledge/questions.json`, in the format of `docs/retrieval-questions.example.json`, then run `assistant knowledge eval`. It prints the score and the change since the last run. Use `assistant knowledge eval --history` to see every run.
 
+## Multi-step assistants and memory (M7)
+Three assistants run as multi-step processes (LangGraph). Each step is saved as it finishes, so a run survives a restart and can be examined, resumed, replayed, branched and compared. See [docs/M7-design.md](docs/M7-design.md).
+
+```powershell
+assistant run meeting notes.txt --title "Weekly" --held-on 2026-12-15   # actions, owners, your tasks
+assistant run meeting notes.txt                                          # again: "nothing was created twice"
+assistant commitments --trends                                           # promises: open, kept, slipping
+assistant run presentation "Launch plan" --template talk --brand northwind --text-file data.md
+assistant run email message.txt --say "yes to Tuesday"                   # a draft; nothing is sent
+assistant runs list | steps ID | resume ID | replay ID | compare A B
+assistant runs branch ID --step STEP --change template=workshop
+assistant memory list | overview | why ID | correct ID "new text" | forget ID --never-keep
+```
+
+- Set `user_name` (and `user_aliases`) first: meeting tasks are created only for your own actions and for actions nobody owns.
+- Presentations are saved as one HTML file in `<data>/flows/artifacts/`. Your own brand is a JSON file in `<data>/flows/brands/` (copy the fields of `northwind` from `GET /api/v2/presentations/brands` and `src/assistant/runs/slides.py`).
+- API: `/api/v2/runs`, `/api/v2/meetings`, `/api/v2/commitments`, `/api/v2/memory` (list in `src/assistant/api/run_routes.py`). Progress: the live feed with `?topics=runs,commitments,memory`.
+- Settings: `run_max_revisions` (self-check rounds, 2), `run_min_branch_success` (0.5), `presentation_brand`, `memory_auto_learn`, `memory_learn_delay_minutes`, `memory_stale_days`, `memory_check_documents`.
+
 ## Tests and demo
 
 ```powershell
@@ -206,6 +225,7 @@ python scripts/demo_m3.py       # M3: token, retries, boundary, stale tab, hooks
 python scripts/demo_m4.py       # M4: stop a stream, resumed + rejected uploads, a weekend away (late/merged/dropped), failing job, feed
 python scripts/demo_m5.py       # M5: Diego - ambiguity, shared memory, failing provider + fallback, offline, restart, checked model change, cost
 python scripts/demo_m6.py       # M6: Hannah - index, versions + conflicts, not-answered, sources, tables, crash + resume, repair, eval
+python scripts/demo_m7.py       # M7: Omar - meeting twice, promises kept, restart mid-deck, branch + compare, risky email, memory
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
