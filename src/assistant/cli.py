@@ -462,6 +462,8 @@ def main(argv: list[str] | None = None) -> int:
     p_kb.add_argument("--k", type=int, help="eval: passages per question; conflicts --scan: pairs to check")
     p_kb.add_argument("--scan", action="store_true", help="conflicts: ask the model about similar passages")
     p_kb.add_argument("--dismiss", type=int, metavar="ID", help="conflicts: dismiss one")
+    from assistant import cli_runs
+    cli_runs.add_parsers(sub)                     # M7: run, runs, commitments, memory
     sub.add_parser("new-token", help="print a random API token for .env")
     args = parser.parse_args(argv)
 
@@ -498,6 +500,8 @@ def main(argv: list[str] | None = None) -> int:
                 return cmd_eval(manager, args.assistant)
             if args.command == "knowledge":
                 return cmd_knowledge(manager, args)
+            if args.command in ("run", "runs", "commitments", "memory"):
+                return cli_runs.dispatch(_context(manager), args)
             return cmd_seed_import(manager)
     except (SettingsError, DataError, FileNotFoundError, ValueError) as err:
         print(err, file=sys.stderr)  # a clear message, no traceback

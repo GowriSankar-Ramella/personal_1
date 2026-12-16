@@ -27,6 +27,7 @@ from assistant.api.knowledge_routes import build_knowledge_router
 from assistant.api.llm_routes import build_llm_router
 from assistant.api.middleware import RateLimiter, install_middleware
 from assistant.api.routes import build_router
+from assistant.api.run_routes import build_runs_router
 from assistant.config import SettingsError, ensure_data_dirs, init_settings
 from assistant.db import init_db
 from assistant.observability import obs
@@ -77,6 +78,7 @@ def create_app(settings_manager=None, engine=None, background: bool = True, prov
     app.include_router(build_feed_router())
     app.include_router(build_llm_router())
     app.include_router(build_knowledge_router())
+    app.include_router(build_runs_router())
 
     @app.get("/health", tags=["meta"])
     def health() -> dict:
