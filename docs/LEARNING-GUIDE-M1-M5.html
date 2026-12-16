@@ -1,0 +1,3083 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Learning guide M1-M5</title>
+  <style>
+
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">body{max-width:900px;margin:2em auto;padding:0 1em;font-family:Segoe UI,Arial,sans-serif;line-height:1.55;color:#222}
+pre{background:#f5f5f5;padding:.8em;overflow-x:auto;border-radius:4px}
+code{font-family:Consolas,monospace;font-size:.92em}
+table{border-collapse:collapse;margin:1em 0}th,td{border:1px solid #ccc;padding:.35em .6em;vertical-align:top}th{background:#eee}
+h1{border-bottom:2px solid #ddd;padding-bottom:.2em;margin-top:2em}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Local Desktop Assistant: Understanding Milestones 1 to
+5</h1>
+<p class="subtitle">A plain-language guide to what was built, why, and
+how the pieces fit together</p>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#how-to-use-this-guide" id="toc-how-to-use-this-guide">How
+to use this guide</a></li>
+<li><a href="#part-a-the-big-picture" id="toc-part-a-the-big-picture">Part A: The big picture</a>
+<ul>
+<li><a href="#a.1-what-we-are-building" id="toc-a.1-what-we-are-building">A.1 What we are building</a></li>
+<li><a href="#a.2-the-rules-from-the-brief-they-explain-many-design-choices" id="toc-a.2-the-rules-from-the-brief-they-explain-many-design-choices">A.2
+The rules from the brief (they explain many design choices)</a></li>
+<li><a href="#a.3-the-layers-the-single-most-important-picture" id="toc-a.3-the-layers-the-single-most-important-picture">A.3 The
+layers: the single most important picture</a></li>
+</ul></li>
+<li><a href="#part-b-background-ideas-explained-simply" id="toc-part-b-background-ideas-explained-simply">Part B: Background
+ideas, explained simply</a>
+<ul>
+<li><a href="#b.1-python-project-basics" id="toc-b.1-python-project-basics">B.1 Python project basics</a></li>
+<li><a href="#b.2-git-words" id="toc-b.2-git-words">B.2 Git
+words</a></li>
+<li><a href="#b.3-settings-environment-variables-and-.env" id="toc-b.3-settings-environment-variables-and-.env">B.3 Settings,
+environment variables and <code>.env</code></a></li>
+<li><a href="#b.4-databases-in-two-minutes" id="toc-b.4-databases-in-two-minutes">B.4 Databases in two
+minutes</a></li>
+<li><a href="#b.5-pydantic-data-with-rules" id="toc-b.5-pydantic-data-with-rules">B.5 Pydantic: data with
+rules</a></li>
+<li><a href="#b.6-web-apis-in-two-minutes" id="toc-b.6-web-apis-in-two-minutes">B.6 Web APIs in two
+minutes</a></li>
+<li><a href="#b.7-threads-and-background-work" id="toc-b.7-threads-and-background-work">B.7 Threads and background
+work</a></li>
+<li><a href="#b.8-llms-in-two-minutes" id="toc-b.8-llms-in-two-minutes">B.8 LLMs in two minutes</a></li>
+<li><a href="#b.9-testing" id="toc-b.9-testing">B.9 Testing</a></li>
+</ul></li>
+<li><a href="#part-c-the-project-map" id="toc-part-c-the-project-map">Part C: The project map</a>
+<ul>
+<li><a href="#c.1-how-to-run-things" id="toc-c.1-how-to-run-things">C.1
+How to run things</a></li>
+</ul></li>
+<li><a href="#part-d-milestone-1-settings-logging-observability-shared-records" id="toc-part-d-milestone-1-settings-logging-observability-shared-records">Part
+D: Milestone 1 (Settings, logging, observability, shared records)</a>
+<ul>
+<li><a href="#d.1-what-the-brief-asked-for" id="toc-d.1-what-the-brief-asked-for">D.1 What the brief asked
+for</a></li>
+<li><a href="#d.2-settings-config.py" id="toc-d.2-settings-config.py">D.2 Settings
+(<code>config.py</code>)</a></li>
+<li><a href="#d.3-redaction-redaction.py-secrets-never-get-written" id="toc-d.3-redaction-redaction.py-secrets-never-get-written">D.3
+Redaction (<code>redaction.py</code>): secrets never get
+written</a></li>
+<li><a href="#d.4-logging-logging_setup.py" id="toc-d.4-logging-logging_setup.py">D.4 Logging
+(<code>logging_setup.py</code>)</a></li>
+<li><a href="#d.5-observability-observability.py-what-did-the-app-do" id="toc-d.5-observability-observability.py-what-did-the-app-do">D.5
+Observability (<code>observability.py</code>): “what did the app
+do?”</a></li>
+<li><a href="#d.6-shared-records-domain.py" id="toc-d.6-shared-records-domain.py">D.6 Shared records
+(<code>domain.py</code>)</a></li>
+<li><a href="#d.7-the-flow-what-happens-when-you-type-assistant-check" id="toc-d.7-the-flow-what-happens-when-you-type-assistant-check">D.7 The
+flow: what happens when you type <code>assistant check</code></a></li>
+</ul></li>
+<li><a href="#part-e-milestone-2-the-data-layer" id="toc-part-e-milestone-2-the-data-layer">Part E: Milestone 2 (The data
+layer)</a>
+<ul>
+<li><a href="#e.1-what-the-brief-asked-for" id="toc-e.1-what-the-brief-asked-for">E.1 What the brief asked
+for</a></li>
+<li><a href="#e.2-the-layers-inside-the-data-layer" id="toc-e.2-the-layers-inside-the-data-layer">E.2 The layers inside the
+data layer</a></li>
+<li><a href="#e.3-opening-the-database-db.py" id="toc-e.3-opening-the-database-db.py">E.3 Opening the database
+(<code>db.py</code>)</a></li>
+<li><a href="#e.4-migrations-the-database-shape-step-by-step" id="toc-e.4-migrations-the-database-shape-step-by-step">E.4 Migrations:
+the database shape, step by step</a></li>
+<li><a href="#e.5-utcdatetime-a-small-but-important-detail" id="toc-e.5-utcdatetime-a-small-but-important-detail">E.5
+<code>UTCDateTime</code>: a small but important detail</a></li>
+<li><a href="#e.6-the-repository-one-class-for-every-kind-of-record" id="toc-e.6-the-repository-one-class-for-every-kind-of-record">E.6 The
+Repository: one class for every kind of record</a></li>
+<li><a href="#e.7-versions-and-the-two-writers-rule-optimistic-merge" id="toc-e.7-versions-and-the-two-writers-rule-optimistic-merge">E.7
+Versions and the two-writers rule (optimistic merge)</a></li>
+<li><a href="#e.8-history-and-restore" id="toc-e.8-history-and-restore">E.8 History and restore</a></li>
+<li><a href="#e.9-trash-restore-and-purge-the-relationship-rules" id="toc-e.9-trash-restore-and-purge-the-relationship-rules">E.9 Trash,
+restore and purge: the relationship rules</a></li>
+<li><a href="#e.10-full-text-search-store.search" id="toc-e.10-full-text-search-store.search">E.10 Full-text search
+(<code>Store.search</code>)</a></li>
+<li><a href="#e.11-retention-retention.py-how-long-data-is-kept" id="toc-e.11-retention-retention.py-how-long-data-is-kept">E.11
+Retention (<code>retention.py</code>): how long data is kept</a></li>
+<li><a href="#e.12-seed-import-seed_import.py" id="toc-e.12-seed-import-seed_import.py">E.12 Seed import
+(<code>seed_import.py</code>)</a></li>
+<li><a href="#e.13-the-flow-creating-a-note" id="toc-e.13-the-flow-creating-a-note">E.13 The flow: creating a
+note</a></li>
+</ul></li>
+<li><a href="#part-f-milestone-3-service-layer-and-local-api" id="toc-part-f-milestone-3-service-layer-and-local-api">Part F:
+Milestone 3 (Service layer and local API)</a>
+<ul>
+<li><a href="#f.1-what-the-brief-asked-for" id="toc-f.1-what-the-brief-asked-for">F.1 What the brief asked
+for</a></li>
+<li><a href="#f.2-the-service-layer-services.py" id="toc-f.2-the-service-layer-services.py">F.2 The service layer
+(<code>services.py</code>)</a></li>
+<li><a href="#f.3-the-local-api-api" id="toc-f.3-the-local-api-api">F.3
+The local API (<code>api/</code>)</a></li>
+<li><a href="#f.4-who-can-reach-the-api-security" id="toc-f.4-who-can-reach-the-api-security">F.4 Who can reach the API
+(security)</a></li>
+<li><a href="#f.5-one-error-format-apierrors.py" id="toc-f.5-one-error-format-apierrors.py">F.5 One error format
+(<code>api/errors.py</code>)</a></li>
+<li><a href="#f.6-stale-updates-and-repeated-requests" id="toc-f.6-stale-updates-and-repeated-requests">F.6 Stale updates and
+repeated requests</a></li>
+<li><a href="#f.7-the-access-boundary-boundary.py-the-most-security-critical-rule" id="toc-f.7-the-access-boundary-boundary.py-the-most-security-critical-rule">F.7
+The access boundary (<code>boundary.py</code>): the most
+security-critical rule</a></li>
+<li><a href="#f.8-repeating-events-recurrence.py" id="toc-f.8-repeating-events-recurrence.py">F.8 Repeating events
+(<code>recurrence.py</code>)</a></li>
+<li><a href="#f.9-limits-and-versioning-apimiddleware.py" id="toc-f.9-limits-and-versioning-apimiddleware.py">F.9 Limits and
+versioning (<code>api/middleware.py</code>)</a></li>
+<li><a href="#f.10-hooks-hooks.py-telling-your-own-scripts" id="toc-f.10-hooks-hooks.py-telling-your-own-scripts">F.10 Hooks
+(<code>hooks.py</code>): telling your own scripts</a></li>
+<li><a href="#f.11-the-flow-life-of-post-apiv2tasks" id="toc-f.11-the-flow-life-of-post-apiv2tasks">F.11 The flow: life of
+<code>POST /api/v2/tasks</code></a></li>
+</ul></li>
+<li><a href="#part-g-milestone-4-background-work-streaming-uploads-the-live-feed" id="toc-part-g-milestone-4-background-work-streaming-uploads-the-live-feed">Part
+G: Milestone 4 (Background work, streaming, uploads, the live feed)</a>
+<ul>
+<li><a href="#g.1-what-the-brief-asked-for" id="toc-g.1-what-the-brief-asked-for">G.1 What the brief asked
+for</a></li>
+<li><a href="#g.2-the-job-queue-jobs.py-a-table-not-redis" id="toc-g.2-the-job-queue-jobs.py-a-table-not-redis">G.2 The job queue
+(<code>jobs.py</code>): a table, not Redis</a></li>
+<li><a href="#g.3-the-worker-worker.py-and-the-limiter-limiter.py" id="toc-g.3-the-worker-worker.py-and-the-limiter-limiter.py">G.3 The
+worker (<code>worker.py</code>) and the limiter
+(<code>limiter.py</code>)</a></li>
+<li><a href="#g.4-the-scheduler-scheduler.py-repeating-work-and-missed-runs" id="toc-g.4-the-scheduler-scheduler.py-repeating-work-and-missed-runs">G.4
+The scheduler (<code>scheduler.py</code>): repeating work and missed
+runs</a></li>
+<li><a href="#g.5-resumable-uploads-uploads.py" id="toc-g.5-resumable-uploads-uploads.py">G.5 Resumable uploads
+(<code>uploads.py</code>)</a></li>
+<li><a href="#g.6-streaming-with-stop-apistreaming.py" id="toc-g.6-streaming-with-stop-apistreaming.py">G.6 Streaming with stop
+(<code>api/streaming.py</code>)</a></li>
+<li><a href="#g.7-the-live-progress-feed-feed.py-websocket-apiv2feed" id="toc-g.7-the-live-progress-feed-feed.py-websocket-apiv2feed">G.7 The
+live progress feed (<code>feed.py</code>, WebSocket
+<code>/api/v2/feed</code>)</a></li>
+<li><a href="#g.8-the-cache-cache.py" id="toc-g.8-the-cache-cache.py">G.8 The cache
+(<code>cache.py</code>)</a></li>
+<li><a href="#g.9-the-flow-a-daily-0700-reminder-while-the-laptop-was-off-all-weekend" id="toc-g.9-the-flow-a-daily-0700-reminder-while-the-laptop-was-off-all-weekend">G.9
+The flow: a daily 07:00 reminder while the laptop was off all
+weekend</a></li>
+<li><a href="#g.10-new-m4-endpoints-in-one-table" id="toc-g.10-new-m4-endpoints-in-one-table">G.10 New M4 endpoints, in
+one table</a></li>
+</ul></li>
+<li><a href="#part-h-milestone-5-the-llm-gateway-and-the-first-assistants" id="toc-part-h-milestone-5-the-llm-gateway-and-the-first-assistants">Part
+H: Milestone 5 (The LLM gateway and the first assistants)</a>
+<ul>
+<li><a href="#h.1-what-the-brief-asked-for" id="toc-h.1-what-the-brief-asked-for">H.1 What the brief asked
+for</a></li>
+<li><a href="#h.2-the-big-picture-of-m5" id="toc-h.2-the-big-picture-of-m5">H.2 The big picture of M5</a></li>
+<li><a href="#h.3-the-model-catalog-llmcatalog.py-table-llm_models" id="toc-h.3-the-model-catalog-llmcatalog.py-table-llm_models">H.3 The
+model catalog (<code>llm/catalog.py</code>, table
+<code>llm_models</code>)</a></li>
+<li><a href="#h.4-providers-llmproviders.py" id="toc-h.4-providers-llmproviders.py">H.4 Providers
+(<code>llm/providers.py</code>)</a></li>
+<li><a href="#h.5-failure-kinds-llmerrors.py" id="toc-h.5-failure-kinds-llmerrors.py">H.5 Failure kinds
+(<code>llm/errors.py</code>)</a></li>
+<li><a href="#h.6-the-gateways-loop-llmgateway.py-in-plain-words" id="toc-h.6-the-gateways-loop-llmgateway.py-in-plain-words">H.6 The
+gateway’s loop (<code>llm/gateway.py</code>), in plain words</a></li>
+<li><a href="#h.7-changing-models-is-checked" id="toc-h.7-changing-models-is-checked">H.7 Changing models is
+checked</a></li>
+<li><a href="#h.8-usage-and-cost-llmusage.py" id="toc-h.8-usage-and-cost-llmusage.py">H.8 Usage and cost
+(<code>llm/usage.py</code>)</a></li>
+<li><a href="#h.9-the-four-assistants" id="toc-h.9-the-four-assistants">H.9 The four assistants</a></li>
+<li><a href="#h.10-conversations-agentschat.py" id="toc-h.10-conversations-agentschat.py">H.10 Conversations
+(<code>agents/chat.py</code>)</a></li>
+<li><a href="#h.11-streaming-answers-and-the-stop-button" id="toc-h.11-streaming-answers-and-the-stop-button">H.11 Streaming
+answers and the stop button</a></li>
+<li><a href="#h.12-better-or-worse-prompt-versions-and-the-eval" id="toc-h.12-better-or-worse-prompt-versions-and-the-eval">H.12 “Better
+or worse?”: prompt versions and the eval</a></li>
+<li><a href="#h.13-new-settings-in-m5-all-change-live" id="toc-h.13-new-settings-in-m5-all-change-live">H.13 New settings in M5
+(all change live)</a></li>
+<li><a href="#h.14-diegos-scenario-answered" id="toc-h.14-diegos-scenario-answered">H.14 Diego’s scenario,
+answered</a></li>
+</ul></li>
+<li><a href="#part-i-one-request-followed-through-every-layer" id="toc-part-i-one-request-followed-through-every-layer">Part I: One
+request followed through every layer</a></li>
+<li><a href="#part-j-how-the-tests-work" id="toc-part-j-how-the-tests-work">Part J: How the tests work</a></li>
+<li><a href="#part-k-problems-we-hit-and-how-we-fixed-them" id="toc-part-k-problems-we-hit-and-how-we-fixed-them">Part K: Problems
+we hit and how we fixed them</a></li>
+<li><a href="#part-l-explaining-the-project-to-a-reviewer" id="toc-part-l-explaining-the-project-to-a-reviewer">Part L: Explaining
+the project to a reviewer</a>
+<ul>
+<li><a href="#l.1-the-two-minute-explanation" id="toc-l.1-the-two-minute-explanation">L.1 The two-minute
+explanation</a></li>
+<li><a href="#l.2-practice-questions-answers-are-in-this-guide" id="toc-l.2-practice-questions-answers-are-in-this-guide">L.2 Practice
+questions (answers are in this guide)</a></li>
+</ul></li>
+<li><a href="#part-m-glossary" id="toc-part-m-glossary">Part M:
+Glossary</a></li>
+</ul>
+</nav>
+<h1 id="how-to-use-this-guide">How to use this guide</h1>
+<p>You copied the code in; this guide explains it. It assumes you know
+basic Python (functions, classes, <code>import</code>), but not
+databases, web APIs, background jobs or LLM tools. Each new idea is
+explained the first time it appears.</p>
+<p>Read it in this order:</p>
+<ol type="1">
+<li><strong>Part A: The big picture.</strong> What the project is, the
+rules it must follow, and the layers it is built from.</li>
+<li><strong>Part B: Background ideas.</strong> Short explanations of
+every tool and concept used (SQLite, FastAPI, LangGraph…).</li>
+<li><strong>Part C: The project map.</strong> Every folder and file, one
+line each.</li>
+<li><strong>Parts D to H: One part per milestone (M1 to M5).</strong>
+Each says:
+<ul>
+<li>what the brief asked for;</li>
+<li>what we built, file by file;</li>
+<li><strong>the flow</strong>: what happens, step by step, when you use
+it;</li>
+<li>the most important pieces of code, explained line by line.</li>
+</ul></li>
+<li><strong>Part I: One request followed through every
+layer.</strong></li>
+<li><strong>Part J: How the tests work.</strong></li>
+<li><strong>Part K: Problems we hit and how we fixed them.</strong></li>
+<li><strong>Part L: How to explain the project to a reviewer, with
+practice questions.</strong></li>
+<li><strong>Part M: Glossary.</strong></li>
+</ol>
+<p>Tip: keep VS Code open beside this guide. When a file is named, for
+example <code>src/assistant/config.py</code>, open it and look at the
+part being described. The code has many comments written for exactly
+this.</p>
+<h1 id="part-a-the-big-picture">Part A: The big picture</h1>
+<h2 id="a.1-what-we-are-building">A.1 What we are building</h2>
+<p>The assignment is called <strong>“Local Desktop Assistant: Backend
+and Agent Layer”</strong>. It is the <em>back end</em> of a personal
+assistant that runs on your own computer. There is no screen or app in
+this project. Instead it provides:</p>
+<ul>
+<li>a <strong>command-line tool</strong> called <code>assistant</code>
+(you type <code>assistant check</code>,
+<code>assistant chat tasks &quot;...&quot;</code>, …);</li>
+<li>a <strong>local web API</strong>: a small web server on your own
+machine that other programs (a future UI, scripts, a browser) can
+call;</li>
+<li><strong>AI assistants</strong> that understand requests like “move
+my dentist appointment to Friday” and change your calendar or
+tasks.</li>
+</ul>
+<p>It manages your <strong>tasks</strong> (a to-do list),
+<strong>calendar events</strong>, <strong>notes</strong>,
+<strong>conversations</strong> with the assistant,
+<strong>memories</strong> (facts the assistant should remember about
+you) and <strong>files</strong> in folders you allow.</p>
+<h2 id="a.2-the-rules-from-the-brief-they-explain-many-design-choices">A.2
+The rules from the brief (they explain many design choices)</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Rule in the brief</th>
+<th>What it means for the code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Local-first</strong></td>
+<td>Everything runs and is stored on your machine. Only calls to the AI
+model (Claude) leave it. That is why the docs page loads its files
+locally and the server listens only on <code>127.0.0.1</code>.</td>
+</tr>
+<tr>
+<td><strong>SQLite only</strong> (no Redis, Celery, Kubernetes, user
+roles)</td>
+<td>One database file holds everything, even the background-job queue
+(M4).</td>
+</tr>
+<tr>
+<td><strong>A single local API token</strong></td>
+<td>One secret password (<code>DA_API_TOKEN</code>) protects the web
+API, rather than a system of users and logins.</td>
+</tr>
+<tr>
+<td><strong>Bring your own LLM key</strong></td>
+<td>You put your own Anthropic key in <code>.env</code>. When it is
+missing, the app shows a clear error instead of crashing.</td>
+</tr>
+<tr>
+<td><strong>Never commit secrets</strong></td>
+<td>Keys must never appear in git, logs or API answers. That is why the
+code has <em>redaction</em>: masking secrets before anything is
+written.</td>
+</tr>
+<tr>
+<td><strong>Tests must not need the network or a live LLM</strong></td>
+<td>The tests use temporary folders and a <em>fake</em> model.</td>
+</tr>
+<tr>
+<td><strong>Milestones build on each other</strong></td>
+<td>M5’s assistants use M3’s services, which use M2’s database, which
+uses M1’s settings.</td>
+</tr>
+<tr>
+<td><strong>Per milestone: plan, gap log, design note, README, small
+commits, tag</strong></td>
+<td>That is what is in <code>docs/</code> and what the git tags
+<code>m1</code>…<code>m5</code> mark.</td>
+</tr>
+</tbody>
+</table>
+<p>The 10 milestones are M1 settings and observability; M2 data layer;
+M3 services and local API; M4 background work; M5 LLM gateway and
+assistants; then M6 to M9 later. M10 is skipped.</p>
+<h2 id="a.3-the-layers-the-single-most-important-picture">A.3 The
+layers: the single most important picture</h2>
+<p>Think of the project as a building. Each floor uses only the floor
+below it.</p>
+<pre><code> ┌──────────────────────────────────────────────────────────────────┐
+ │  WAYS IN:  command line (cli.py)   ·   local web API (api/)      │  M1, M3, M4, M5
+ ├──────────────────────────────────────────────────────────────────┤
+ │  ASSISTANTS (agents/):  chat, tools, prompts, LangGraph loop      │  M5
+ │  LLM GATEWAY (llm/):    pick model, retry, fall back, record cost │  M5
+ ├──────────────────────────────────────────────────────────────────┤
+ │  BACKGROUND WORK:  job queue, worker, scheduler, uploads, feed    │  M4
+ ├──────────────────────────────────────────────────────────────────┤
+ │  SERVICES (services.py):  the rules for tasks, calendar, notes,   │  M3
+ │                           files; one &quot;unit of work&quot; = one save    │
+ ├──────────────────────────────────────────────────────────────────┤
+ │  DATA LAYER: Store → Repositories → tables → SQLite file          │  M2
+ ├──────────────────────────────────────────────────────────────────┤
+ │  FOUNDATION: settings, logging, redaction, observability, records │  M1
+ └──────────────────────────────────────────────────────────────────┘</code></pre>
+<p>Why layers? Because <strong>a rule written once holds for
+everyone</strong>. “An event must end after it starts” is checked in one
+place, whether the change comes from the API, a background job or an AI
+assistant. If each entry point wrote straight to the database, each
+would need its own copy of every rule, and the copies would drift
+apart.</p>
+<h1 id="part-b-background-ideas-explained-simply">Part B: Background
+ideas, explained simply</h1>
+<p>Skim this part now and come back when a word is unclear.</p>
+<h2 id="b.1-python-project-basics">B.1 Python project basics</h2>
+<ul>
+<li><strong>Virtual environment (<code>.venv</code>)</strong>: a private
+copy of Python and its libraries for this project, so it doesn’t clash
+with other projects. We made it with
+<code>py -3.12 -m venv .venv</code>, because the project needs Python
+3.12 (your system default was 3.14).</li>
+<li><strong><code>requirements.txt</code></strong>: the exact list of
+libraries and versions (<code>fastapi==0.168.1</code> …).
+<code>pip install -r requirements.txt</code> installs the same versions
+on any machine. This is the “reproducible setup” the brief asks
+for.</li>
+<li><strong><code>pyproject.toml</code></strong>: describes the project
+as a package. Its line <code>assistant = &quot;assistant.cli:main&quot;</code>
+creates the <code>assistant</code> command.
+<code>pip install -e .</code> installs the project in <em>editable</em>
+mode, so code changes take effect without reinstalling.</li>
+<li><strong><code>src/assistant/</code></strong>: the package.
+<code>import assistant.config</code> loads
+<code>src/assistant/config.py</code>.</li>
+</ul>
+<h2 id="b.2-git-words">B.2 Git words</h2>
+<ul>
+<li><strong>commit</strong>: a saved snapshot of the code with a
+message. Claude made the commits; you push.</li>
+<li><strong>push</strong>: send your commits to GitHub
+(<code>git push origin main</code>).</li>
+<li><strong>tag</strong>: a name stuck on one commit,
+e.g. <code>m5</code> = “the end of milestone 5”. Push tags with
+<code>git push origin main --tags</code>.</li>
+<li><strong><code>.gitignore</code></strong>: files git must never
+store: <code>.env</code> (secrets), <code>.venv</code>, data folders,
+the seed data.</li>
+</ul>
+<h2 id="b.3-settings-environment-variables-and-.env">B.3 Settings,
+environment variables and <code>.env</code></h2>
+<ul>
+<li>An <strong>environment variable</strong> is a named value the
+operating system gives a program, e.g. <code>DA_LOG_LEVEL=DEBUG</code>.
+All of ours start with <code>DA_</code> (“desktop assistant”).</li>
+<li>A <strong><code>.env</code> file</strong> is a text file of such
+lines that the app reads at start-up. Secrets (API key, API token) go
+here. It is git-ignored.</li>
+<li><strong><code>config.json</code></strong> is a settings file inside
+your data folder, for everyday changes.</li>
+</ul>
+<h2 id="b.4-databases-in-two-minutes">B.4 Databases in two minutes</h2>
+<ul>
+<li><strong>SQLite</strong> is a database stored in one file
+(<code>assistant.db</code>). No server to install.</li>
+<li>A <strong>table</strong> is like a spreadsheet: rows (records) and
+columns (fields). We have tables <code>tasks</code>,
+<code>events</code>, <code>notes</code>, <code>messages</code>,
+<code>jobs</code>, <code>llm_calls</code>, …</li>
+<li><strong>SQL</strong> is the language to read and write tables
+(<code>SELECT * FROM tasks WHERE status=&#39;open&#39;</code>).</li>
+<li>A <strong>transaction</strong> is a group of changes saved <em>all
+together or not at all</em>. If the laptop dies halfway, none of the
+group is saved. This is the key to “never half a change”.</li>
+<li>An <strong>ORM</strong> (Object-Relational Mapper; we use
+<strong>SQLAlchemy</strong>) lets Python classes stand for tables
+(<code>TaskRow</code>), so you rarely write SQL by hand.</li>
+<li>A <strong>migration</strong> is a script that changes the
+<em>shape</em> of the database (adds a table or a column) in a
+controlled way, with a way back (downgrade). We use
+<strong>Alembic</strong>. Each migration has an id like
+<code>0005_llm_gateway</code>.</li>
+<li><strong>FTS5</strong> is SQLite’s built-in <em>full-text
+search</em>: find “report” inside note bodies quickly.</li>
+</ul>
+<h2 id="b.5-pydantic-data-with-rules">B.5 Pydantic: data with rules</h2>
+<p><strong>Pydantic</strong> classes describe data and check it:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> Task(Record):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    title: <span class="bu">str</span> <span class="op">=</span> Field(min_length<span class="op">=</span><span class="dv">1</span>, max_length<span class="op">=</span><span class="dv">500</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    status: TaskStatus <span class="op">=</span> TaskStatus.OPEN</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    due: AwareDatetime <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span></span></code></pre></div>
+<p><code>Task(title=&quot;&quot;)</code> raises an error because the title is too
+short. <code>AwareDatetime</code> means “a date-time <em>with</em> a
+time zone”; a time without a zone is refused. We use pydantic for
+records (<code>domain.py</code>), settings (<code>config.py</code>) and
+API inputs (<code>api/schemas.py</code>).</p>
+<h2 id="b.6-web-apis-in-two-minutes">B.6 Web APIs in two minutes</h2>
+<ul>
+<li><strong>HTTP</strong> is how programs talk over the web. A
+<strong>request</strong> has a <em>method</em> (GET = read, POST =
+create, PATCH = change part, PUT = replace, DELETE = remove), a
+<em>path</em> (<code>/api/v2/tasks</code>), <em>headers</em> (extra
+information such as <code>Authorization</code>) and often a
+<em>body</em> (JSON data).</li>
+<li>A <strong>response</strong> has a <strong>status code</strong>: 200
+OK, 201 Created, 202 Accepted (“started, will finish later”), 400 bad
+input, 401 not logged in, 404 not found, 409 conflict, 422 invalid, 429
+too many requests, 500 server bug, 503 unavailable.</li>
+<li><strong>JSON</strong> is the text format for data:
+<code>{&quot;title&quot;: &quot;Pay rent&quot;, &quot;due&quot;: null}</code>.</li>
+<li><strong>FastAPI</strong> is the Python library we use to build the
+API. You write a function and a decorator,
+e.g. <code>@router.get(&quot;/tasks&quot;)</code>, and FastAPI turns requests into
+function calls, checks the input with pydantic, and builds a docs page
+at <code>/docs</code>.</li>
+<li><strong>uvicorn</strong> is the program that actually runs the web
+server (<code>assistant serve</code> starts it).</li>
+<li><strong>127.0.0.1</strong> (“localhost”) means <em>this computer
+only</em>. Other machines cannot connect.</li>
+<li>A <strong>bearer token</strong> is a password sent in the header
+<code>Authorization: Bearer &lt;token&gt;</code>.</li>
+</ul>
+<h2 id="b.7-threads-and-background-work">B.7 Threads and background
+work</h2>
+<ul>
+<li>A <strong>thread</strong> is a second line of work running at the
+same time inside the same program. The worker (M4) uses threads so slow
+jobs don’t block web requests.</li>
+<li>A <strong>queue</strong> is a waiting line of jobs. Ours is a
+database table, so it survives restarts.</li>
+<li><strong>SSE (Server-Sent Events)</strong> is a simple way for the
+server to send text bit by bit over one HTTP response. It is used for
+streaming answers.</li>
+<li>A <strong>WebSocket</strong> is a connection that stays open in both
+directions. It is used for the live progress feed.</li>
+</ul>
+<h2 id="b.8-llms-in-two-minutes">B.8 LLMs in two minutes</h2>
+<ul>
+<li>An <strong>LLM</strong> (large language model, here Claude) takes
+text in and gives text out. We call it over the internet through
+Anthropic’s API, using your <strong>API key</strong>.</li>
+<li>Text is counted in <strong>tokens</strong> (roughly ¾ of a word,
+about 4 characters). You pay per million tokens, separately for
+<strong>input</strong> (what you send) and <strong>output</strong> (what
+it writes). For Sonnet 5.5 that is $2 per million in and $10 per million
+out.</li>
+<li>The model has no memory between calls. <strong>Every call must
+re-send</strong> the instructions (the <em>system prompt</em>) and the
+conversation so far. That’s why long conversations cost more, and why we
+summarise.</li>
+<li><strong>Tools</strong> (also called function calling): we describe
+functions to the model (“complete_task(task)”). Instead of answering,
+the model can reply “please call complete_task with task=‘Pay rent’”.
+Our code runs the function and sends the result back; the model then
+writes the final answer. This is how an AI <em>changes data</em> safely:
+only through functions we wrote.</li>
+<li><strong>LangChain</strong> is a library that gives every model
+provider the same Python interface
+(<code>model.invoke(messages)</code>).</li>
+<li><strong>LangGraph</strong> builds the <em>agent loop</em> (model →
+tools → model → … → answer) as a small graph.</li>
+<li><strong>Streaming</strong> means receiving the answer piece by piece
+as it is written, instead of all at the end.</li>
+</ul>
+<h2 id="b.9-testing">B.9 Testing</h2>
+<ul>
+<li><strong>pytest</strong> runs every function named
+<code>test_...</code> in the <code>tests/</code> folder.
+<code>assert x == y</code> fails the test if it isn’t true.</li>
+<li>A <strong>fixture</strong> is setup code that tests ask for by name
+(e.g. <code>def test_x(engine):</code> receives a fresh database).</li>
+<li>A <strong>fake</strong> stands in for something real. Our
+<code>FakeProvider</code> pretends to be Claude, with scripted
+answers.</li>
+</ul>
+<h1 id="part-c-the-project-map">Part C: The project map</h1>
+<pre><code>desktop-assistant/
+├── .env.example            template for your .env (copy it, fill in the key and the token)
+├── pyproject.toml          package description; creates the `assistant` command
+├── requirements.txt        exact library versions
+├── README.md               how to set up, configure, run
+├── docs/                   plan + design note per milestone, gap-log.md, this guide
+├── scripts/demo_m1.py … demo_m5.py   runnable walkthroughs in a throw-away folder
+├── tests/                  pytest tests (fixtures/mini-seed = small made-up seed data)
+└── src/assistant/
+    ├── __main__.py         lets you run `python -m assistant`
+    ├── cli.py              the command line: check, where, serve, chat, model, usage, …   (M1+)
+    │
+    ├── config.py           settings: sources, checks, hot reload, save to config.json     (M1)
+    ├── redaction.py        masks secrets in text before it is written anywhere             (M1)
+    ├── logging_setup.py    console log + JSON log file, both redacted                     (M1)
+    ├── observability.py    &quot;runs&quot;: one JSONL file per piece of work                       (M1)
+    ├── domain.py           the records: Task, Note, Event, Message, Conversation, Memory   (M1)
+    │
+    ├── models.py           database tables (SQLAlchemy)                                  (M2+)
+    ├── db.py               open the database, back up, migrate                            (M2)
+    ├── migrations/versions/0001…0005   database shape changes, step by step               (M2+)
+    ├── repository.py       one generic class: add/get/list/update/delete/history          (M2)
+    ├── store.py            the Store: one transaction, all repositories, search           (M2)
+    ├── retention.py        how long data is kept; preview and apply                       (M2)
+    ├── seed_import.py      load the seed data folder                                     (M2)
+    │
+    ├── boundary.py         which folders may be touched (workspaces)                      (M3)
+    ├── recurrence.py       repeating events, clashes, clock changes                       (M3)
+    ├── services.py         the rules + AppContext (the running app&#39;s shared parts)        (M3+)
+    ├── hooks.py            tell local scripts about changes                               (M3, M4)
+    ├── api/
+    │   ├── app.py          builds the FastAPI app, security, routers                      (M3)
+    │   ├── routes.py       tasks, notes, events, calendar, files, search, settings        (M3)
+    │   ├── schemas.py      shapes of API input/output                                     (M3+)
+    │   ├── errors.py       one error format; exception → status code                      (M3+)
+    │   ├── middleware.py   run id per request, rate &amp; size limits, v1 deprecation         (M3)
+    │   ├── idempotency.py  safe retries with Idempotency-Key                              (M3)
+    │   ├── streaming.py    Server-Sent Events with stop                                   (M4, M5)
+    │   ├── background.py   jobs, schedules, uploads, imports, briefing, feed              (M4)
+    │   └── llm_routes.py   models, usage, assistants, conversations                       (M5)
+    │
+    ├── jobs.py             the job queue (a table)                                        (M4)
+    ├── worker.py           runs jobs in threads                                          (M4)
+    ├── limiter.py          how many jobs at once                                         (M4)
+    ├── scheduler.py        repeating schedules, missed runs                              (M4)
+    ├── job_handlers.py     what each job kind does                                       (M4)
+    ├── briefing.py         the morning briefing text                                     (M4)
+    ├── uploads.py          resumable uploads + safety checks                             (M4)
+    ├── feed.py             live progress feed (for the WebSocket)                        (M4)
+    ├── cache.py            remember computed results until data changes                  (M4)
+    │
+    ├── llm/                                                                               (M5)
+    │   ├── catalog.py      models and prices (a table)
+    │   ├── providers.py    turns a model id into a real Claude client
+    │   ├── errors.py       failure kinds + the gateway&#39;s errors
+    │   ├── gateway.py      THE door for every model call
+    │   ├── usage.py        cost reports
+    │   └── fake.py         pretend models for tests and demos
+    └── agents/                                                                            (M5)
+        ├── prompts.py      the assistants&#39; instructions + versions
+        ├── tools.py        what each assistant may do
+        ├── chat.py         conversations, context, the LangGraph loop, summaries
+        ├── evals.py        &quot;is the new prompt better?&quot; checks
+        └── eval_cases.json the check cases</code></pre>
+<p><strong>Where your data lives</strong> (the <em>data folder</em>, by
+default <code>%LOCALAPPDATA%\DesktopAssistant</code>; run
+<code>assistant where</code> to see it):</p>
+<pre><code>DesktopAssistant/
+├── config.json        your settings (the app can edit this)
+├── assistant.db       the SQLite database (everything)
+├── backups/           copy of the database before each upgrade (newest 5 kept)
+├── logs/              assistant.log (JSON lines)
+├── runs/2026-12-16/   one .jsonl file per run (observability)
+├── uploads/           unfinished uploads
+└── evals.jsonl        history of `assistant eval` results</code></pre>
+<h2 id="c.1-how-to-run-things">C.1 How to run things</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> <span class="op">&lt;</span>project folder<span class="op">&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>py <span class="op">-</span><span class="dv">3.12</span> <span class="op">-</span>m venv <span class="op">.</span><span class="fu">venv</span>                 <span class="co"># once</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">.</span><span class="fu">venv</span>\Scripts\Activate<span class="op">.</span><span class="fu">ps1</span>             <span class="co"># every new terminal</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>pip install <span class="op">-</span>r requirements<span class="op">.</span><span class="fu">txt</span>        <span class="co"># once, and after each pull that changes it</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>pip install <span class="op">-</span>e <span class="op">.</span>                       <span class="co"># once: creates the `assistant` command</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="fu">copy</span> <span class="op">.</span><span class="fu">env</span><span class="op">.</span><span class="fu">example</span> <span class="op">.</span><span class="fu">env</span>                 <span class="co"># once, then edit .env:</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   DA_ANTHROPIC_API_KEY=sk-ant-...    (your key)</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   DA_API_TOKEN=...                   (paste the output of `assistant new-token`)</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>assistant check            <span class="co"># are the settings valid? shows the effective values</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>assistant <span class="fu">where</span>            <span class="co"># where data, logs and runs are</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>assistant db status        <span class="co"># database version</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>assistant seed-import      <span class="co"># load the seed data</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>assistant search report    <span class="co"># full-text search</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>assistant serve            <span class="co"># start the API; open http://127.0.0.1:8765/docs</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>assistant jobs             <span class="co"># background jobs</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>assistant model            <span class="co"># models, prices, which are usable</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>assistant chat tasks <span class="st">&quot;what&#39;s due this week?&quot;</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>assistant usage            <span class="co"># what the AI calls cost</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>assistant eval             <span class="co"># check the assistants (real calls, tiny cost)</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>pytest                     <span class="co"># all tests, offline</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>python scripts<span class="op">/</span>demo_m5<span class="op">.</span><span class="fu">py</span>  <span class="co"># a walkthrough of M5 (no key needed)</span></span></code></pre></div>
+<h1 id="part-d-milestone-1-settings-logging-observability-shared-records">Part
+D: Milestone 1 (Settings, logging, observability, shared records)</h1>
+<h2 id="d.1-what-the-brief-asked-for">D.1 What the brief asked for</h2>
+<p>A reproducible setup and secrets policy; settings from several
+sources with a clear order; clear errors for wrong settings; changing
+some settings without a restart; a data folder the user chooses; logs
+that never contain secrets; an <strong>observability</strong> system (a
+record of what the app did, with timings and cost); shared definitions
+of the records (Task, Note, Event…) that can change shape over the
+years; and offline tests.</p>
+<h2 id="d.2-settings-config.py">D.2 Settings
+(<code>config.py</code>)</h2>
+<h3 id="five-sources-a-clear-winner">Five sources, a clear winner</h3>
+<p>A setting can come from five places. <strong>A higher number
+wins:</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>#</th>
+<th>Source</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>default in <code>config.py</code></td>
+<td><code>log_level = &quot;INFO&quot;</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>&lt;data folder&gt;/config.json</code></td>
+<td><code>{&quot;log_level&quot;: &quot;WARNING&quot;}</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>.env</code></td>
+<td><code>DA_LOG_LEVEL=DEBUG</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>environment variable in the shell</td>
+<td><code>$env:DA_LOG_LEVEL=&quot;ERROR&quot;</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>--set</code> on the command line</td>
+<td><code>assistant --set log_level=DEBUG check</code></td>
+</tr>
+</tbody>
+</table>
+<p>Example: config.json says WARNING and <code>.env</code> says DEBUG,
+so the result is DEBUG.</p>
+<p><strong>How the code does it.</strong> <code>Settings</code> is a
+pydantic-settings class. Each field is one setting with its type,
+default and limits:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>port: <span class="bu">int</span> <span class="op">=</span> Field(<span class="dv">8765</span>, ge<span class="op">=</span><span class="dv">1024</span>, le<span class="op">=</span><span class="dv">65535</span>)    <span class="co"># must be between 1024 and 65535</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>anthropic_api_key: SecretStr <span class="op">|</span> <span class="va">None</span> <span class="op">=</span> <span class="va">None</span>      <span class="co"># SecretStr prints as **********</span></span></code></pre></div>
+<p>The method <code>settings_customise_sources</code> returns the
+sources <strong>in priority order</strong>: <code>init_settings</code>
+(the <code>--set</code> values), then environment variables, then
+<code>.env</code>, then <code>config.json</code>. Pydantic takes the
+first source that has a value.</p>
+<p><strong>One tricky case: <code>data_dir</code>.</strong>
+<code>config.json</code> lives <em>inside</em> the data folder, so the
+data folder can’t be set in <code>config.json</code> (chicken and egg).
+<code>_DataDirOnly</code> reads <code>data_dir</code> first from the
+other sources, so we know where <code>config.json</code> is.</p>
+<h3 id="clear-errors">Clear errors</h3>
+<p><code>extra=&quot;forbid&quot;</code> makes unknown names an error, so a typo
+is caught instead of silently ignored. <code>_explain()</code> rewrites
+pydantic’s technical error into a message like:</p>
+<pre><code>Your settings have a problem:
+  - &#39;retention_dys&#39; is not a known setting. Did you mean &#39;retention_days&#39;?
+  - port = 80: Input should be greater than or equal to 1024
+Places to look: --set options, DA_* environment variables, .env, C:\...\config.json</code></pre>
+<p>Secret values are shown as <code>[hidden]</code>.</p>
+<h3 id="hot-reload-changing-settings-while-the-app-runs">Hot reload:
+changing settings while the app runs</h3>
+<p><code>SettingsManager</code> holds the current settings. Every time
+code asks for <code>manager.current</code>, it checks the
+<strong>modification time and size</strong> of <code>config.json</code>
+(very cheap). If the file changed:</p>
+<ol type="1">
+<li>it loads the new settings; if they are invalid, it keeps the old
+ones and logs the error;</li>
+<li>it compares old and new;</li>
+<li>settings in the <code>RELOADABLE</code> set (log level, retention
+days, model settings…) are applied at once;</li>
+<li>the others (port, data folder, keys) are listed in
+<code>pending_restart</code>, and the log says “needs a restart”;</li>
+<li><em>listeners</em> are told, e.g. the log level is changed
+immediately.</li>
+</ol>
+<p>Why not reload everything? An open database or a listening port can’t
+sensibly switch to a new path or port mid-run.</p>
+<p><code>save_config_value(settings, key, value)</code> changes one
+value in <code>config.json</code> safely: - it writes a temporary file
+and swaps it in (an <em>atomic write</em>), so a crash never leaves half
+a file; - it then re-loads to check the result is valid; if not, it puts
+the old file back (rollback).</p>
+<h3 id="the-missing-key">The missing key</h3>
+<p><code>require_api_key()</code> raises <code>MissingApiKeyError</code>
+with a message saying exactly what to add to <code>.env</code>. In M5
+the gateway raises the same kind of error when no model can be called
+for lack of a key.</p>
+<h2 id="d.3-redaction-redaction.py-secrets-never-get-written">D.3
+Redaction (<code>redaction.py</code>): secrets never get written</h2>
+<p>Everything written to a log or a run file goes through
+<code>redact(text)</code>: - <strong>known secret values</strong> (the
+real API key and API token, registered when settings load) are replaced
+by <code>[REDACTED]</code>; - <strong>patterns that look like
+secrets</strong> are replaced too: <code>sk-ant-...</code> (Anthropic
+keys), <code>Bearer xyz</code>, <code>api_key=xyz</code>,
+<code>token: xyz</code>, <code>password=...</code>.</p>
+<p><code>redact_dict()</code> also hides the value of any field whose
+<em>name</em> looks sensitive (<code>api_key</code>,
+<code>authorization</code>, …). In M5 we narrowed that name rule: it
+matches “token” but not “tokens”, because
+<code>input_tokens: 1200</code> is a count, not a secret.</p>
+<h2 id="d.4-logging-logging_setup.py">D.4 Logging
+(<code>logging_setup.py</code>)</h2>
+<p>Two outputs: readable text in the console for people, and JSON lines
+in <code>logs/assistant.log</code> for tools. A redaction
+<strong>filter</strong> sits on every handler, so even an error
+traceback that happens to contain the key is masked.</p>
+<h2 id="d.5-observability-observability.py-what-did-the-app-do">D.5
+Observability (<code>observability.py</code>): “what did the app
+do?”</h2>
+<p>A <strong>run</strong> is one unit of work: one CLI command, one API
+request, one background job attempt, one streamed answer. Each run gets
+a random <strong>run id</strong> and its own file:</p>
+<pre><code>runs/2026-12-16/20261216T101530Z_cli.check_3f9a1c2b7d4e.jsonl</code></pre>
+<p>Each line is one JSON entry:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;ts&quot;</span><span class="fu">:</span> <span class="st">&quot;2026-12-16T10:15:30.123+00:00&quot;</span><span class="fu">,</span> <span class="dt">&quot;run_id&quot;</span><span class="fu">:</span> <span class="st">&quot;3f9a1c2b7d4e&quot;</span><span class="fu">,</span> <span class="dt">&quot;run_name&quot;</span><span class="fu">:</span> <span class="st">&quot;cli.check&quot;</span><span class="fu">,</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;event&quot;</span><span class="fu">:</span> <span class="st">&quot;llm.call&quot;</span><span class="fu">,</span> <span class="dt">&quot;status&quot;</span><span class="fu">:</span> <span class="st">&quot;ok&quot;</span><span class="fu">,</span> <span class="dt">&quot;duration_ms&quot;</span><span class="fu">:</span> <span class="fl">812.4</span><span class="fu">,</span> <span class="dt">&quot;cost_usd&quot;</span><span class="fu">:</span> <span class="fl">0.0021</span><span class="fu">,</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;details&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;claude-sonnet-5-5&quot;</span><span class="fu">,</span> <span class="dt">&quot;input_tokens&quot;</span><span class="fu">:</span> <span class="dv">1000</span><span class="fu">}}</span></span></code></pre></div>
+<p>How it is used in code:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> obs.run(<span class="st">&quot;cli.check&quot;</span>):               <span class="co"># start a run (writes run.start, then run.end)</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> obs.step(<span class="st">&quot;load_settings&quot;</span>):      <span class="co"># time a piece of work; records ok/error + duration</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        ...</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    obs.record(<span class="st">&quot;llm.call&quot;</span>, cost_usd<span class="op">=</span><span class="fl">0.002</span>, details<span class="op">=</span>{...})   <span class="co"># one entry</span></span></code></pre></div>
+<p>Design points: - <code>record()</code> <strong>never raises</strong>.
+Observability must never break the app; if the disk is full, it warns
+once. - The current run is kept in a <code>ContextVar</code>, a variable
+that is separate for each concurrent request or thread. So two requests
+at the same time write into their own files. - Times are UTC, so there
+are no clock-change surprises. - <code>obs.detached_run()</code> and
+<code>record_to()</code> (added in M4) are for work that outlives one
+function call, like a stream.</p>
+<h2 id="d.6-shared-records-domain.py">D.6 Shared records
+(<code>domain.py</code>)</h2>
+<p>All records inherit from <code>Record</code>, which gives every
+record:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>random unique id (uuid hex)</td>
+</tr>
+<tr>
+<td><code>schema_version</code></td>
+<td>the <em>shape</em> of the data (changes between releases)</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>the <em>edit counter</em> (+1 on every change; used in M2/M3)</td>
+</tr>
+<tr>
+<td><code>created_at</code>, <code>updated_at</code></td>
+<td>timezone-aware times</td>
+</tr>
+<tr>
+<td><code>deleted_at</code>, <code>deleted_with</code></td>
+<td>set when in the trash (M2)</td>
+</tr>
+</tbody>
+</table>
+<p>Then <code>Project</code>, <code>Note</code>, <code>Task</code>,
+<code>Event</code> (with <code>rrule</code> for repeats and
+<code>overrides</code> for single changed occurrences),
+<code>Message</code>, <code>Conversation</code>, <code>Workflow</code>
+and <code>Memory</code>.</p>
+<p><strong>Records that change shape over the years.</strong> Suppose
+release 1 stored a note’s text as <code>text</code>, and release 2
+renamed it <code>body</code> and added <code>tags</code>.
+<code>Note.SCHEMA_VERSION = 2</code>, and
+<code>UPGRADES[(&quot;Note&quot;, 1)]</code> converts a version-1 dict into
+version 2. <code>load_record()</code> applies upgrade steps one after
+another until the data is current. So a note saved on day one still
+opens years later. (The brief’s “a note she saved on the first day still
+has to open”.)</p>
+<h2 id="d.7-the-flow-what-happens-when-you-type-assistant-check">D.7 The
+flow: what happens when you type <code>assistant check</code></h2>
+<ol type="1">
+<li>Windows runs the <code>assistant</code> command, created by
+<code>pyproject.toml</code>, which calls <code>cli.main()</code>.</li>
+<li><code>main()</code> reads the arguments with <code>argparse</code>
+(<code>check</code>, any <code>--set</code>).</li>
+<li><code>startup()</code>:
+<ul>
+<li><code>init_settings()</code> builds the <code>SettingsManager</code>
+(all five sources merged and checked);</li>
+<li><code>ensure_data_dirs()</code> creates the data folders, or
+explains why it can’t;</li>
+<li><code>setup_logging()</code> starts the console log and the file
+log, with redaction;</li>
+<li><code>obs.configure(runs_dir)</code> tells observability where to
+write.</li>
+</ul></li>
+<li><code>with obs.run(&quot;cli.check&quot;):</code> starts a run file.</li>
+<li><code>cmd_check()</code> prints the effective settings (secrets
+hidden) and warns if the API key is missing.</li>
+<li>If a setting was wrong, a <code>SettingsError</code> is caught in
+<code>main()</code>, printed without a traceback, and the exit code is
+2.</li>
+</ol>
+<h1 id="part-e-milestone-2-the-data-layer">Part E: Milestone 2 (The data
+layer)</h1>
+<h2 id="e.1-what-the-brief-asked-for">E.1 What the brief asked for</h2>
+<p>Lasting storage in SQLite for tasks, events, notes, conversations,
+workflows and memory; safe structure changes (migrations) with a way
+back; a data-access layer that hides storage; documented rules for
+linked records; full-text search; change history with restore; rules for
+two writers on one record; rules for how long data is kept.</p>
+<h2 id="e.2-the-layers-inside-the-data-layer">E.2 The layers inside the
+data layer</h2>
+<pre><code>rest of the app ──► Store (store.py) ──► Repository (repository.py) ──► Row classes (models.py) ──► SQLite
+                     │  one transaction       one per kind: tasks, notes…      tables
+                     └─ takes and returns the pydantic records from domain.py</code></pre>
+<p>The rule: <strong>outside the data layer, nobody writes SQL or uses
+Row classes.</strong> They work only with <code>Task</code>,
+<code>Note</code> and so on. That is what “hides storage” means.</p>
+<h2 id="e.3-opening-the-database-db.py">E.3 Opening the database
+(<code>db.py</code>)</h2>
+<p><code>init_db(settings)</code> does three things:</p>
+<ol type="1">
+<li><strong>Opens SQLite with safe settings (“pragmas”):</strong>
+<ul>
+<li><code>foreign_keys=ON</code>: links between tables are enforced
+(SQLite has this off by default!);</li>
+<li><code>journal_mode=WAL</code>: readers don’t block the writer;</li>
+<li><code>synchronous=FULL</code>: data is truly on disk when a save
+finishes, so a battery cut can’t corrupt it;</li>
+<li><code>busy_timeout=5000</code>: a second writer waits up to 5 s
+instead of failing at once.</li>
+</ul></li>
+<li><strong>Backs up</strong> the database file into
+<code>backups/</code> before any upgrade, keeping the newest 5.</li>
+<li><strong>Migrates</strong>: runs every Alembic migration not yet
+applied.</li>
+</ol>
+<p>Every transaction starts with <code>BEGIN IMMEDIATE</code>, which
+takes the write lock at the start. That makes “check, then write” safe
+even with two writers.</p>
+<h2 id="e.4-migrations-the-database-shape-step-by-step">E.4 Migrations:
+the database shape, step by step</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Migration</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0001_initial</code></td>
+<td>all the record tables, history, the search index</td>
+</tr>
+<tr>
+<td><code>0002_event_all_day</code></td>
+<td><code>events.all_day</code> column, <strong>and converts existing
+rows</strong> (midnight-to-midnight events become all-day)</td>
+</tr>
+<tr>
+<td><code>0003_recurrence_idempotency_hooks</code></td>
+<td>repeats and overrides on events; tables for idempotency keys and
+hook deliveries</td>
+</tr>
+<tr>
+<td><code>0004_jobs_schedules_uploads</code></td>
+<td>jobs, schedules, uploads, <code>data_versions</code> counters +
+triggers (M4)</td>
+</tr>
+<tr>
+<td><code>0005_llm_gateway</code></td>
+<td>model catalog, model-call record, new conversation/message fields
+(M5)</td>
+</tr>
+</tbody>
+</table>
+<p><code>assistant db status</code>, <code>assistant db upgrade</code>
+and <code>assistant db downgrade 0003_...</code> manage it. Each
+migration has <code>upgrade()</code> and <code>downgrade()</code>.</p>
+<h2 id="e.5-utcdatetime-a-small-but-important-detail">E.5
+<code>UTCDateTime</code>: a small but important detail</h2>
+<p>SQLite has no date-time type, and SQLAlchemy’s default
+<strong>silently drops the time zone</strong>. Our
+<code>UTCDateTime</code> column type stores every time as fixed-width
+UTC text, <code>2026-03-06T18:00:00.000000+00:00</code>, and refuses a
+time without a zone. Fixed width means text order equals time order, so
+“older than X” queries work.</p>
+<h2 id="e.6-the-repository-one-class-for-every-kind-of-record">E.6 The
+Repository: one class for every kind of record</h2>
+<p><code>Repository(store, &quot;tasks&quot;, TaskRow, Task, title_field=&quot;title&quot;, body_fields=(&quot;notes&quot;,))</code>
+gives:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Method</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>add(record, actor)</code></td>
+<td>insert; write history line “create”; update the search index</td>
+</tr>
+<tr>
+<td><code>get(id)</code></td>
+<td>read one (not in the trash), or raise
+<code>NotFoundError</code></td>
+</tr>
+<tr>
+<td><code>list(limit, offset, **filters)</code></td>
+<td>read many, newest first</td>
+</tr>
+<tr>
+<td><code>update(id, changes, expected_version, actor)</code></td>
+<td>change some fields (see merge rules below)</td>
+</tr>
+<tr>
+<td><code>delete(id, actor)</code></td>
+<td>move to the trash (+ “cascade” children)</td>
+</tr>
+<tr>
+<td><code>undelete(id, actor)</code></td>
+<td>restore from the trash</td>
+</tr>
+<tr>
+<td><code>purge(id)</code></td>
+<td>remove forever</td>
+</tr>
+<tr>
+<td><code>history(id)</code></td>
+<td>all changes: who, when, which fields, a full copy</td>
+</tr>
+<tr>
+<td><code>get_version(id, n)</code>,
+<code>restore_version(id, n, …)</code></td>
+<td>see / bring back an old version (as a <em>new</em> version)</td>
+</tr>
+</tbody>
+</table>
+<p><code>actor</code> records who made the change: <code>&quot;user&quot;</code>,
+<code>&quot;seed-import&quot;</code>, <code>&quot;retention&quot;</code>,
+<code>&quot;agent:tasks&quot;</code> (M5)… It appears in the history.</p>
+<h2 id="e.7-versions-and-the-two-writers-rule-optimistic-merge">E.7
+Versions and the two-writers rule (optimistic merge)</h2>
+<p>Every record has <code>version</code>, starting at 1 and going up on
+each change. To change a record you must say which version you saw
+(<code>expected_version</code>).</p>
+<p>Example timeline. A task is at version 3.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Time</th>
+<th>Phone (saw v3)</th>
+<th>Laptop (saw v3)</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>changes <strong>title</strong> → v4</td>
+<td></td>
+<td>saved</td>
+</tr>
+<tr>
+<td>2</td>
+<td></td>
+<td>changes <strong>due date</strong>, says “I saw v3”</td>
+<td>different field from the phone’s change, so <strong>merged</strong>
+→ v5 has both</td>
+</tr>
+<tr>
+<td>3</td>
+<td></td>
+<td>changes <strong>title</strong>, says “I saw v3”</td>
+<td>the <em>same</em> field the phone changed, so <strong>ConflictError
+(409)</strong>, nothing written</td>
+</tr>
+</tbody>
+</table>
+<p>Why not lock records while someone edits? Scripts, background jobs
+and forgotten browser tabs might never unlock. Merging different fields
+keeps everyone’s work; refusing same-field clashes never silently loses
+an edit.</p>
+<h2 id="e.8-history-and-restore">E.8 History and restore</h2>
+<p>After each change, <code>record_history</code> stores a line: kind,
+id, version, action (create/update/delete/undelete/restore), which
+fields changed, <strong>a full copy</strong> (snapshot) and the actor.
+Restoring version 2 creates a <em>new</em> version with version 2’s
+content, so nothing is ever overwritten. Old snapshots are upgraded with
+<code>load_record</code> when read, so even old shapes restore.</p>
+<h2 id="e.9-trash-restore-and-purge-the-relationship-rules">E.9 Trash,
+restore and purge: the relationship rules</h2>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>When you…</th>
+<th>tasks of a project</th>
+<th>notes/events of a project</th>
+<th>messages of a conversation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>delete (to trash)</td>
+<td>go with it</td>
+<td>stay, still linked</td>
+<td>go with it</td>
+</tr>
+<tr>
+<td>restore</td>
+<td>come back (only those that went with it)</td>
+<td>unchanged</td>
+<td>come back</td>
+</tr>
+<tr>
+<td>purge (forever)</td>
+<td>removed forever</td>
+<td>stay; link cleared</td>
+<td>removed forever</td>
+</tr>
+</tbody>
+</table>
+<p><code>deleted_with = &quot;projects/&lt;id&gt;&quot;</code> remembers
+<em>which</em> parent took a child to the trash. Without it, restoring a
+project would also restore a task you had deleted separately. (We
+actually had this bug; see Part K.)</p>
+<h2 id="e.10-full-text-search-store.search">E.10 Full-text search
+(<code>Store.search</code>)</h2>
+<p>A special FTS5 table <code>search_index</code> holds title and body
+text for projects, tasks, notes, events, conversations, messages and
+memories. It is updated <strong>in the same transaction</strong> as
+every write, so it can’t drift from the data.
+<code>to_fts_query()</code> turns whatever you type into safe quoted
+prefix words: <code>rep</code> finds “report” and “reports”, and
+characters like <code>(</code> or <code>AND</code> are treated as text,
+never as search syntax. A title match counts five times as much as a
+body match. Trash is never included.</p>
+<h2 id="e.11-retention-retention.py-how-long-data-is-kept">E.11
+Retention (<code>retention.py</code>): how long data is kept</h2>
+<p>The rules are stored as plain sentences (<code>RULES</code>), shown
+by <code>assistant retention</code>: - trash is removed after
+<code>trash_days</code> (30); - finished tasks and idle conversations
+after <code>retention_days</code> (365); - old history versions after
+365 days (the latest is always kept); - run folders after
+<code>runs_keep_days</code> (30); - <strong>notes, events, projects,
+workflows and memories are never removed automatically.</strong></p>
+<p>M4 and M5 added rules for job rows, uploads and model-call
+records.</p>
+<p><code>preview()</code> shows what <em>would</em> be removed,
+optionally “within the next N days”. <code>apply()</code> removes
+exactly that, in one transaction. Since M4 it also runs every night as a
+background job.</p>
+<h2 id="e.12-seed-import-seed_import.py">E.12 Seed import
+(<code>seed_import.py</code>)</h2>
+<p>Loads the assignment’s seed data (notes, tasks, calendar,
+conversations) from <code>seed_dir</code>. It is forgiving: - it accepts
+several field names (title/name/subject…); - times without a zone are
+read in your time zone; - bad rows are skipped and reported, never
+fatal; - seed ids are kept with a <code>seed-</code> prefix, so running
+it twice adds nothing new.</p>
+<p>The seed data lives on your other machine at
+<code>C:\Users\gramella\Downloads\assignment\assignment\seed-data</code>
+(the default <code>seed_dir</code>). Tests use small made-up copies in
+<code>tests/fixtures/mini-seed/</code>.</p>
+<h2 id="e.13-the-flow-creating-a-note">E.13 The flow: creating a
+note</h2>
+<div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> open_store(engine) <span class="im">as</span> store:                        <span class="co"># 1. opens a session, </span><span class="re">BEGIN</span><span class="co"> IMMEDIATE</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    note <span class="op">=</span> store.notes.add(Note(title<span class="op">=</span><span class="st">&quot;Groceries&quot;</span>))      <span class="co"># 2. pydantic checks the Note</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>                                                         <span class="co"># 3. Repository: links valid? → INSERT row</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>                                                         <span class="co"># 4. history line &quot;create&quot; (full copy, actor &quot;user&quot;)</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>                                                         <span class="co"># 5. search_index updated</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. leaving the `with` block: COMMIT (all of it saved). On any error: ROLLBACK (none of it).</span></span></code></pre></div>
+<h1 id="part-f-milestone-3-service-layer-and-local-api">Part F:
+Milestone 3 (Service layer and local API)</h1>
+<h2 id="f.1-what-the-brief-asked-for">F.1 What the brief asked for</h2>
+<p>A service layer for calendar, tasks, notes and files; a local HTTP
+API with a docs page you can try; consistent and safe errors; access
+protection; a user-defined <strong>access boundary</strong> for files;
+protection against stale updates and repeated requests; repeating events
+with exceptions, time zones and clock changes; rate and size limits; API
+versioning with a plan to retire old versions; event hooks for local
+scripts; request-level observability; API tests without network.</p>
+<h2 id="f.2-the-service-layer-services.py">F.2 The service layer
+(<code>services.py</code>)</h2>
+<p>Services are plain Python classes with the application rules. They
+know nothing about HTTP:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Class</th>
+<th>Examples of what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TaskService</code></td>
+<td>create, update (and notice “completed”/“reopened”), delete, restore,
+history</td>
+</tr>
+<tr>
+<td><code>NoteService</code></td>
+<td>create, update, versions, restore an old version</td>
+</tr>
+<tr>
+<td><code>CalendarService</code></td>
+<td>create/update events (returns <strong>clashes</strong>), occurrences
+in a time window, move or cancel one occurrence of a repeating
+event</td>
+</tr>
+<tr>
+<td><code>FileService</code></td>
+<td>list, read, write text files, always through the boundary</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>AppContext</code></strong> is the running app’s shared
+parts: settings manager, database engine, and (added later) the job
+queue, worker, scheduler, uploads, feed, cache, gateway and chat
+service. There is one per running app.</p>
+<p><strong><code>unit_of_work()</code></strong>: one transaction for one
+piece of work:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> ctx.unit_of_work() <span class="im">as</span> svc:               <span class="co"># one transaction starts</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    task <span class="op">=</span> svc.tasks.create(<span class="st">&quot;Send report&quot;</span>)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    svc.tasks.update(task.<span class="bu">id</span>, {<span class="st">&quot;status&quot;</span>: <span class="st">&quot;done&quot;</span>}, expected_version<span class="op">=</span>task.version)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="co"># end of block: everything is saved together. Hook jobs for &quot;task.created&quot; and</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co"># &quot;task.completed&quot; were queued IN THE SAME transaction (M4), and run after the save.</span></span></code></pre></div>
+<p>The API, background jobs and AI assistants <strong>all</strong> go
+through this, so the rules hold for everyone.</p>
+<h2 id="f.3-the-local-api-api">F.3 The local API
+(<code>api/</code>)</h2>
+<p><code>create_app()</code> in <code>api/app.py</code> builds the
+FastAPI app: - checks there is a real API token (at least 16 characters,
+not the <code>change-me</code> example), otherwise it refuses to start;
+- creates the <code>AppContext</code>; - installs error handlers,
+middleware and the routers (v1, v2, background, LLM); - serves the
+<code>/docs</code> page with Swagger files <strong>from your
+machine</strong> (no internet); - the <em>lifespan</em> starts the
+background worker when the server starts, and stops it at the end.</p>
+<p>Main v2 endpoints (<code>api/routes.py</code>):</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Area</th>
+<th>Endpoints</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tasks</td>
+<td><code>GET/POST /api/v2/tasks</code>,
+<code>GET/PATCH/DELETE /tasks/{id}</code>,
+<code>POST /tasks/{id}/restore</code>,
+<code>GET /tasks/{id}/history</code></td>
+</tr>
+<tr>
+<td>Notes</td>
+<td>same pattern, plus <code>/notes/{id}/versions/{n}</code> and
+<code>.../restore</code></td>
+</tr>
+<tr>
+<td>Events</td>
+<td><code>POST /events</code>,
+<code>GET/PATCH/DELETE /events/{id}</code>,
+<code>POST /events/{id}/occurrences/move</code> and
+<code>/cancel</code>, <code>/restore</code></td>
+</tr>
+<tr>
+<td>Calendar</td>
+<td><code>GET /calendar?start=…&amp;end=…</code> (repeats expanded)</td>
+</tr>
+<tr>
+<td>Files</td>
+<td><code>GET /files</code> (workspaces),
+<code>GET /files/{workspace}?path=…</code>,
+<code>GET/PUT /files/{workspace}/content</code></td>
+</tr>
+<tr>
+<td>Other</td>
+<td><code>GET /search?q=…</code>, <code>GET/PATCH /settings</code>,
+<code>GET /hooks/deliveries</code>, <code>GET /health</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="f.4-who-can-reach-the-api-security">F.4 Who can reach the API
+(security)</h2>
+<ol type="1">
+<li><strong>Only this computer.</strong> Settings refuse any host other
+than 127.0.0.1, ::1 or localhost.</li>
+<li><strong>The token.</strong> Every <code>/api</code> request needs
+<code>Authorization: Bearer &lt;DA_API_TOKEN&gt;</code>. It is compared
+with <code>secrets.compare_digest</code> (constant time, so the timing
+gives no hints). A wrong or missing token gives 401.</li>
+<li><strong>Host header check</strong>
+(<code>TrustedHostMiddleware</code>): blocks <em>DNS rebinding</em>,
+where a web page you visit tricks your browser into calling local
+services.</li>
+<li><strong>No CORS headers</strong>, so other websites’ scripts can’t
+read the answers.</li>
+<li><strong>The boundary</strong> (F.7) for files.</li>
+</ol>
+<h2 id="f.5-one-error-format-apierrors.py">F.5 One error format
+(<code>api/errors.py</code>)</h2>
+<p>Every error looks the same:</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;error&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;code&quot;</span><span class="fu">:</span> <span class="st">&quot;conflict&quot;</span><span class="fu">,</span> <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;run_id&quot;</span><span class="fu">:</span> <span class="st">&quot;3f9a1c2b7d4e&quot;</span><span class="fu">,</span> <span class="dt">&quot;details&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="er">…</span><span class="fu">}}}</span></span></code></pre></div>
+<ul>
+<li><code>code</code> is stable, for programs; <code>message</code> is
+for people.</li>
+<li><code>run_id</code> points to the run file, for bug reports.</li>
+<li>Never included: stack traces, SQL, paths outside the boundary, or
+the values you sent (they might be secrets).</li>
+</ul>
+<p><code>_MAP</code> connects exception classes to status codes,
+e.g. <code>NotFoundError → 404 not_found</code>,
+<code>ConflictError → 409 conflict</code>, and in M5
+<code>LLMExhaustedError → 503 llm_unavailable</code>. Any unexpected
+exception gives a generic <code>500 internal_error</code> (the details
+go only to the log).</p>
+<h2 id="f.6-stale-updates-and-repeated-requests">F.6 Stale updates and
+repeated requests</h2>
+<p><strong>ETag / If-Match (stale tab protection).</strong> When you
+read a task, the response has <code>ETag: &quot;3&quot;</code> (its version). To
+change it you must send <code>If-Match: &quot;3&quot;</code>: - without
+<code>If-Match</code> → <strong>428 precondition_required</strong>; -
+your version is old, and the same fields changed → <strong>409
+conflict</strong>, with <code>details.current_version</code>; - your
+version is old, but other fields changed → merged (the M2 rule); - for
+files, the ETag is a hash of the content; a stale one →
+<strong>412</strong>.</p>
+<p><strong>Idempotency-Key (safe retries).</strong> If your network
+drops after sending “create task”, did it get created? Send the same
+request again with the same <code>Idempotency-Key: abc123</code> header.
+The server stored the first answer <em>in the same transaction</em> as
+the create, so it just replays that answer and nothing is created twice.
+The same key with a <em>different</em> request → 422
+<code>idempotency_key_reused</code>.</p>
+<h2 id="f.7-the-access-boundary-boundary.py-the-most-security-critical-rule">F.7
+The access boundary (<code>boundary.py</code>): the most
+security-critical rule</h2>
+<p>You name allowed folders in <code>config.json</code>:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;workspaces&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;work&quot;</span><span class="fu">:</span> <span class="st">&quot;C:/Users/you/Documents/work&quot;</span><span class="fu">}}</span></span></code></pre></div>
+<p>The rules: 1. <strong>Name plus relative path, never a full
+path.</strong> You ask for workspace <code>work</code>, path
+<code>drafts/report.md</code>. 2. <strong>The real path is
+checked.</strong> <code>..</code>, drive letters, <code>:</code>
+(Windows hidden streams) and NUL characters are refused. Links and
+junctions are followed first; the final real path must be inside the
+workspace. <code>os.path.commonpath</code> is used, so
+<code>workspace-old</code> doesn’t count as inside
+<code>workspace</code>. 3. <strong>Existence is not revealed.</strong>
+Outside paths and missing paths give the same
+<code>404 path_not_available</code>. 4. <strong>Hidden files</strong>
+(names starting with <code>.</code>) are refused unless
+<code>include_hidden_files</code> is on. 5. <strong>Listings show only
+allowed items.</strong> 6. <strong>Changing the boundary is
+deliberate</strong>: only by editing <code>config.json</code>, never
+through the API (so a leaked token can’t widen it). It can’t include the
+assistant’s own data folder.</p>
+<h2 id="f.8-repeating-events-recurrence.py">F.8 Repeating events
+(<code>recurrence.py</code>)</h2>
+<ul>
+<li>An event can have an <strong>RRULE</strong>, the standard iCalendar
+repeat format: <code>FREQ=WEEKLY;BYDAY=MO</code> means every
+Monday.</li>
+<li>Repeats are expanded on <strong>local wall-clock time</strong> in
+the event’s time zone: “every Monday at 9:00” stays at 9:00 local time
+even when daylight-saving time changes.</li>
+<li>Clock changes: a time that doesn’t exist (the clock jumps forward)
+is moved later by the jump; a time that happens twice (the clock goes
+back) uses the first one.</li>
+<li><strong>Overrides</strong>: moving or cancelling <em>one</em>
+occurrence is stored on the event, keyed by that occurrence’s original
+start time.</li>
+<li>Changing the event’s timing (start, end, zone, rule) clears the
+overrides, because they may point to occurrences that no longer
+exist.</li>
+<li><strong>Clashes</strong>: creating or updating an event returns
+other events that overlap in real time.</li>
+</ul>
+<h2 id="f.9-limits-and-versioning-apimiddleware.py">F.9 Limits and
+versioning (<code>api/middleware.py</code>)</h2>
+<ul>
+<li><strong>Rate limit</strong>: a <em>token bucket</em>
+(<code>rate_limit_per_minute</code>, 300). Too many requests →
+<strong>429</strong> with <code>Retry-After</code>.</li>
+<li><strong>Size limits</strong>: request body too big → 413; no length
+given → 411; file too big → 413. All of these can be changed live.</li>
+<li><strong>Versioning</strong>: <code>/api/v1</code> and
+<code>/api/v2</code> share the endpoints. v2 wraps lists in a page
+<code>{&quot;items&quot;, &quot;limit&quot;, &quot;offset&quot;, &quot;next_offset&quot;}</code>. v1 is
+<strong>deprecated</strong>: its responses carry
+<code>Deprecation: true</code> and
+<code>Sunset: Wed, 30 Sep 2027</code>. New features (M4, M5) are added
+to v2 only.</li>
+<li><strong>Observability</strong>: every request is a run, and the
+response header <code>X-Run-Id</code> gives its id.</li>
+</ul>
+<h2 id="f.10-hooks-hooks.py-telling-your-own-scripts">F.10 Hooks
+(<code>hooks.py</code>): telling your own scripts</h2>
+<p>In <code>config.json</code>:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;hooks&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;logger&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;events&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;task.completed&quot;</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;command&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;python&quot;</span><span class="ot">,</span> <span class="st">&quot;C:/scripts/on_done.py&quot;</span><span class="ot">]</span><span class="fu">}}}</span></span></code></pre></div>
+<p>When a task is completed, the script is run with the change as JSON
+on its <em>stdin</em>. Hooks run after the save, in the background, and
+every delivery is recorded (<code>GET /hooks/deliveries</code>, “what
+was each script told”). Since M4 each delivery is a background job with
+retries.</p>
+<h2 id="f.11-the-flow-life-of-post-apiv2tasks">F.11 The flow: life of
+<code>POST /api/v2/tasks</code></h2>
+<pre><code>Client: POST /api/v2/tasks   Authorization: Bearer …   {&quot;title&quot;: &quot;Pay rent&quot;}
+ 1. uvicorn receives it, hands it to FastAPI
+ 2. TrustedHostMiddleware: is Host 127.0.0.1/localhost?            no → 400
+ 3. middleware (middleware.py): start a run (run id), check size, check rate limit → 413 / 429
+ 4. routes.py: require_token checks the bearer token               no → 401
+ 5. FastAPI + schemas.TaskCreate validate the JSON body            bad → 422 invalid_request
+ 6. route function: (Idempotency-Key? replay or store) →
+       with ctx.unit_of_work() as svc:  svc.tasks.create(&quot;Pay rent&quot;, actor=&quot;user&quot;)
+ 7. services.TaskService.create → store.tasks.add → INSERT + history + search index
+    + Change(&quot;task.created&quot;) → hook jobs queued in the same transaction
+ 8. COMMIT → the worker is woken → hook jobs run in the background
+ 9. response 201, body = the task as JSON, header ETag: &quot;1&quot;, X-Run-Id: …
+10. run file gets the request&#39;s duration and status code</code></pre>
+<h1 id="part-g-milestone-4-background-work-streaming-uploads-the-live-feed">Part
+G: Milestone 4 (Background work, streaming, uploads, the live feed)</h1>
+<h2 id="g.1-what-the-brief-asked-for">G.1 What the brief asked for</h2>
+<p>Stay responsive while slow work runs: many requests at once; answers
+that arrive bit by bit and can be stopped; big uploads that can resume;
+long imports; jobs that run reliably while the user is away (even when
+the laptop was off); failing jobs handled in a defined way; limits on
+how much runs at once; progress you can watch; caching. The scenario was
+Lena, away for a weekend.</p>
+<h2 id="g.2-the-job-queue-jobs.py-a-table-not-redis">G.2 The job queue
+(<code>jobs.py</code>): a table, not Redis</h2>
+<p>Every piece of background work is a row in the <code>jobs</code>
+table:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kind</code></td>
+<td>what to do: <code>reminder</code>, <code>daily_briefing</code>,
+<code>event_alerts</code>, <code>retention</code>,
+<code>import.seed</code>, <code>upload.check</code>,
+<code>hook.deliver</code>, <code>conversation.summarize</code></td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>the job’s input (JSON)</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>higher runs first (9 = the user is waiting … 1 = housekeeping)</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>see the diagram below</td>
+</tr>
+<tr>
+<td><code>run_at</code></td>
+<td>not before this time</td>
+</tr>
+<tr>
+<td><code>attempts</code>, <code>max_attempts</code></td>
+<td>how many tries so far / allowed</td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td><strong>in words</strong>, why it waits, was dropped or died:
+“retrying in 10s after…”, “running late…”</td>
+</tr>
+<tr>
+<td><code>dedupe_key</code></td>
+<td>prevents two identical waiting jobs (a database index enforces
+it)</td>
+</tr>
+<tr>
+<td><code>lease_until</code></td>
+<td>while running: “alive until”; renewed by the worker</td>
+</tr>
+</tbody>
+</table>
+<p>The life of a job:</p>
+<pre><code>queued ──claim──► running ──success──► done
+   ▲                 │
+   └──retry later────┤ failure (attempts left; wait doubles: 5s, 10s, 20s … max 15 min)
+                     ├──► dead       (no attempts left, or a permanent error; the user can retry)
+                     └──► cancelled  (the user asked)
+dropped: never ran (e.g. an alert missed while the laptop was off), with the reason</code></pre>
+<p>Why a table? The brief allows only SQLite. And a job can be added
+<strong>in the same transaction</strong> as the change that caused it
+(the <em>outbox pattern</em>): either both are saved or neither.
+Example: “task completed” and its hook delivery job.</p>
+<p><strong>Claiming</strong> a job is one short
+<code>BEGIN IMMEDIATE</code> transaction, so two threads can’t take the
+same job. <strong>Leases</strong>: if the app crashes, the lease runs
+out and <code>recover()</code> puts the job back in the queue.</p>
+<h2 id="g.3-the-worker-worker.py-and-the-limiter-limiter.py">G.3 The
+worker (<code>worker.py</code>) and the limiter
+(<code>limiter.py</code>)</h2>
+<ul>
+<li>One <strong>dispatcher thread</strong> loops: renew leases, recover
+stale jobs, ask the scheduler for due work, claim jobs that may run,
+give them to a <strong>thread pool</strong> (at most 4 threads).</li>
+<li>The <strong>WorkLimiter</strong> allows
+<code>max_background_jobs</code> (default 2, live setting) at once in
+total, plus limits per kind (e.g. only 1 import at a time).</li>
+<li>Web requests run in FastAPI’s own threads and <strong>never
+wait</strong> for the limiter.</li>
+<li>Each job attempt is an observability run.</li>
+<li>A running job can report progress
+(<code>job.progress(done, total, message)</code>) and check whether it
+was cancelled.</li>
+<li><code>run_until_idle()</code> runs jobs immediately in tests, so
+tests don’t have to wait for real time.</li>
+</ul>
+<h2 id="g.4-the-scheduler-scheduler.py-repeating-work-and-missed-runs">G.4
+The scheduler (<code>scheduler.py</code>): repeating work and missed
+runs</h2>
+<p>A <strong>schedule</strong> is “run this kind of job at these times”:
+a start time, a time zone and an optional RRULE (e.g. a reminder every
+day at 07:00). Each schedule remembers <code>checked_until</code>, the
+time up to which it has already fired.</p>
+<p><strong>The laptop was off.</strong> On start-up the scheduler looks
+at what was missed between <code>checked_until</code> and now (at most
+60 days back), and applies each kind’s rule:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Rule</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reminder</td>
+<td><strong>run late</strong> (marked late)</td>
+<td>you still want to know, even late</td>
+</tr>
+<tr>
+<td>daily_briefing</td>
+<td><strong>merge</strong> into one run covering all the missed
+days</td>
+<td>one briefing beats three old ones</td>
+</tr>
+<tr>
+<td>retention (clean-up)</td>
+<td><strong>merge</strong></td>
+<td>one clean-up does the work of all</td>
+</tr>
+<tr>
+<td>event_alerts</td>
+<td><strong>drop</strong>, with one record giving the count and the
+reason</td>
+<td>an alert for a meeting that already started is noise</td>
+</tr>
+</tbody>
+</table>
+<p>“Missed” means later than <code>missed_grace_minutes</code> (10).
+Time zone <code>local</code> follows your <code>timezone</code> setting
+when you travel; a fixed zone stays fixed.</p>
+<p>Built-in system schedules: event alerts every 5 minutes, and
+housekeeping (retention) every night at 03:30.</p>
+<h2 id="g.5-resumable-uploads-uploads.py">G.5 Resumable uploads
+(<code>uploads.py</code>)</h2>
+<ol type="1">
+<li><code>POST /api/v2/uploads {&quot;workspace&quot;, &quot;folder&quot;, &quot;filename&quot;, &quot;size&quot;, &quot;sha256&quot;?}</code>
+→ an upload id.</li>
+<li><code>PUT /api/v2/uploads/{id}</code> with header
+<code>Upload-Offset: &lt;bytes already sent&gt;</code> and the next
+piece as the body. A wrong offset → 409 <code>offset_mismatch</code>,
+with the right offset.</li>
+<li>If the connection drops, <code>GET /api/v2/uploads/{id}</code> says
+how much was <code>received</code>; continue from there.</li>
+<li>When complete, an <code>upload.check</code> job inspects the file
+before it enters the workspace:
+<ul>
+<li>is the destination inside the boundary?</li>
+<li>does the content match the type the name claims?</li>
+<li>programs are refused;</li>
+<li>Office files must be real and not <em>zip bombs</em> (tiny files
+that explode in size);</li>
+<li>the checksum must match;</li>
+<li>nothing existing is ever overwritten.</li>
+</ul></li>
+</ol>
+<h2 id="g.6-streaming-with-stop-apistreaming.py">G.6 Streaming with stop
+(<code>api/streaming.py</code>)</h2>
+<p><code>GET /api/v2/briefing/stream</code> sends the briefing word by
+word as <strong>Server-Sent Events</strong>:</p>
+<pre><code>event: start   data: {&quot;stream_id&quot;: &quot;a1b2…&quot;}
+event: chunk   data: {&quot;text&quot;: &quot;Calendar &quot;}
+event: chunk   data: {&quot;text&quot;: &quot;today: &quot;}
+…
+event: end     data: {&quot;reason&quot;: &quot;complete&quot; | &quot;stopped&quot; | &quot;client_left&quot;, &quot;chunks&quot;: 42}</code></pre>
+<p>You stop it by closing the connection, or with
+<code>POST /api/v2/streams/{id}/stop</code> (a stop button elsewhere).
+Between pieces the server hands control back, so other requests keep
+being served. M5 reuses this for AI answers.</p>
+<h2 id="g.7-the-live-progress-feed-feed.py-websocket-apiv2feed">G.7 The
+live progress feed (<code>feed.py</code>, WebSocket
+<code>/api/v2/feed</code>)</h2>
+<p>One WebSocket shows everything that happens: job queued, running,
+progress, done or dead; reminders; uploads; and in M5, model calls
+(topic <code>llm</code>). - Filter with
+<code>?topics=jobs,uploads</code>. - After reconnecting,
+<code>?since=&lt;last seq&gt;</code> replays what you missed. -
+Authentication: the header <code>Authorization: Bearer …</code>, or for
+browsers (which can’t set headers on WebSockets) the sub-protocols
+<code>bearer, &lt;token&gt;</code>. A token in the URL would end up in
+logs, so that isn’t allowed.</p>
+<h2 id="g.8-the-cache-cache.py">G.8 The cache
+(<code>cache.py</code>)</h2>
+<p>Expanding repeating events and building the briefing take work, so
+results are remembered. How do we know a cached result is out of date? A
+<code>data_versions</code> table holds a counter per table (tasks,
+events, notes). <strong>Database triggers</strong> raise the counter on
+every insert, update or delete, even from another program. A cached
+value remembers the counters it was built with; if they changed, it is
+rebuilt.</p>
+<h2 id="g.9-the-flow-a-daily-0700-reminder-while-the-laptop-was-off-all-weekend">G.9
+The flow: a daily 07:00 reminder while the laptop was off all
+weekend</h2>
+<pre><code>Friday:   POST /schedules {&quot;kind&quot;:&quot;reminder&quot;,&quot;start&quot;:&quot;…07:00&quot;,&quot;rrule&quot;:&quot;FREQ=DAILY&quot;,&quot;text&quot;:&quot;Water plants&quot;}
+          → a schedules row, checked_until = now
+Sat–Sun:  laptop off; nothing runs
+Monday 09:00: `assistant serve` starts
+  1. lifespan → ctx.start_background(): ensure system schedules exist; start the worker
+  2. the worker&#39;s loop asks the scheduler: &quot;what is due?&quot;
+  3. the scheduler sees Sat 07:00, Sun 07:00, Mon 07:00 were missed (later than 10 min grace)
+     reminder kind = &quot;run_late&quot; → 3 reminder jobs, each with reason &quot;running late: was due …&quot;
+     (a briefing would have been merged into ONE job; event alerts dropped with a record)
+  4. checked_until = now (so they never fire twice)
+  5. the dispatcher claims each job → thread pool → job_handlers.run_reminder
+  6. run_reminder publishes on the feed (topic &quot;reminders&quot;) and notifies hooks (&quot;reminder.due&quot;)
+  7. job → done; feed shows it; the run file records the attempt and its waiting time</code></pre>
+<h2 id="g.10-new-m4-endpoints-in-one-table">G.10 New M4 endpoints, in
+one table</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /api/v2/jobs</code>, <code>GET /jobs/{id}</code>,
+<code>POST /jobs/{id}/cancel</code>, <code>/retry</code></td>
+<td>see and control jobs</td>
+</tr>
+<tr>
+<td><code>GET /api/v2/queue</code></td>
+<td>counts, what’s running, what’s paused, next due</td>
+</tr>
+<tr>
+<td><code>POST /api/v2/imports</code> (202)</td>
+<td>start a seed or workspace import in the background</td>
+</tr>
+<tr>
+<td><code>/api/v2/schedules</code> (CRUD),
+<code>/schedules/{id}/runs</code></td>
+<td>schedules and their runs</td>
+</tr>
+<tr>
+<td><code>/api/v2/uploads</code> POST/GET/PUT/DELETE</td>
+<td>resumable uploads</td>
+</tr>
+<tr>
+<td><code>GET /api/v2/briefing/latest</code>,
+<code>/briefing/stream</code></td>
+<td>the morning briefing</td>
+</tr>
+<tr>
+<td><code>POST /api/v2/streams/{id}/stop</code></td>
+<td>stop a stream</td>
+</tr>
+<tr>
+<td><code>GET /api/v2/cache</code></td>
+<td>cache statistics</td>
+</tr>
+<tr>
+<td>WebSocket <code>/api/v2/feed</code></td>
+<td>the live feed</td>
+</tr>
+<tr>
+<td>CLI <code>assistant jobs [list|retry|cancel] [ID]</code></td>
+<td>the same from the command line</td>
+</tr>
+</tbody>
+</table>
+<h1 id="part-h-milestone-5-the-llm-gateway-and-the-first-assistants">Part H:
+Milestone 5 (The LLM gateway and the first assistants)</h1>
+<h2 id="h.1-what-the-brief-asked-for">H.1 What the brief asked for</h2>
+<ul>
+<li><strong>One gateway</strong> that every model call passes through,
+built with LangChain + LangGraph. Keys only from env/<code>.env</code>;
+never in code, database, logs or any API answer.</li>
+<li>Add and update models; list providers and models <strong>with
+prices</strong>, so cost can be calculated.</li>
+<li>A <strong>default model</strong>, used unless overridden, that the
+user can change. Changing a model is <strong>checked first</strong>:
+stop if it is unavailable or disabled; warn if it is notably stronger or
+more expensive.</li>
+<li><strong>Automatic fallback</strong> to another model or provider on
+failure or timeout. Retry count, wait, which failures trigger fallback,
+and the order of alternatives are <strong>user settings</strong>.</li>
+<li>A <strong>clear, distinct error</strong> when every retry and
+fallback is used up, saying what was tried.</li>
+<li>A <strong>record of every request</strong>: input, output, tokens
+and cost, including failed attempts and fallbacks, plus a way to see the
+total cost.</li>
+<li>Four <strong>assistants</strong>: general chatbot, personalised
+assistant, calendar assistant, task assistant. Those that change data do
+it through the services.</li>
+<li>Tests with no live model, covering: fallback and retry, the
+exhausted error, default-change checks, cost and total, and keys never
+in responses or logs.</li>
+<li>Stretch: answer style per assistant; see which model handled a
+request and why.</li>
+<li>Scenario (Diego): prefers short answers; “the report” matches three
+things; vague requests and changes of mind; “remember never schedule on
+Fridays”; the provider is slow, gives odd output, rate-limits or runs
+out of credit; offline he wants yesterday’s conversation; after a
+restart he continues it; a teammate rewrites the prompts; at month end
+he asks why simple questions cost a lot.</li>
+</ul>
+<h2 id="h.2-the-big-picture-of-m5">H.2 The big picture of M5</h2>
+<pre><code> API (llm_routes.py) / CLI (chat, model, usage, eval)
+       │
+ ChatService (agents/chat.py)   saves messages, builds the context, runs the loop
+       │
+ LangGraph loop:   [model] ──&quot;call a tool&quot;──► [tools] (agents/tools.py) ──► services (M3) ──► DB
+                      ▲                            │
+                      └──────── tool result ───────┘
+                   [model] ──&quot;final answer&quot;──► END
+       │
+ GatewayChatModel  (looks like a normal LangChain model, but…)
+       │
+ Gateway (llm/gateway.py)
+   ├─ which models to try, and why
+   ├─ skip models that can&#39;t be used
+   ├─ call → on failure: classify → retry / fall back / stop
+   ├─ record EVERY attempt → llm_calls table + run file + feed
+   └─ providers (llm/providers.py): &quot;anthropic&quot; (real Claude) or &quot;fake&quot; (tests, demo)</code></pre>
+<h2 id="h.3-the-model-catalog-llmcatalog.py-table-llm_models">H.3 The
+model catalog (<code>llm/catalog.py</code>, table
+<code>llm_models</code>)</h2>
+<p>Models and prices are <strong>data</strong>, not code. Migration 0005
+seeds:</p>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>provider</th>
+<th>tier</th>
+<th>$ per million input</th>
+<th>$ per million output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>claude-opus-5-5</code></td>
+<td>anthropic</td>
+<td>3 (large)</td>
+<td>4.00</td>
+<td>20.00</td>
+</tr>
+<tr>
+<td><code>claude-sonnet-5-5</code></td>
+<td>anthropic</td>
+<td>2 (medium)</td>
+<td>2.00</td>
+<td>10.00</td>
+</tr>
+<tr>
+<td><code>claude-haiku-5-5</code></td>
+<td>anthropic</td>
+<td>1 (small)</td>
+<td>0.10</td>
+<td>0.50</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cost formula</strong> (<code>Catalog.cost</code>):</p>
+<pre><code>cost = input_tokens × input_price / 1,000,000  +  output_tokens × output_price / 1,000,000
+e.g. Sonnet, 1000 in, 500 out:  1000×2/1e6 + 500×10/1e6 = 0.002 + 0.005 = $0.007</code></pre>
+<p>You can add models (<code>POST /api/v2/llm/models</code>) and change
+prices or disable a model
+(<code>PATCH /api/v2/llm/models/{id}</code>).</p>
+<h2 id="h.4-providers-llmproviders.py">H.4 Providers
+(<code>llm/providers.py</code>)</h2>
+<p>A provider turns a model id into a LangChain chat model:</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> AnthropicProvider:</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    name <span class="op">=</span> <span class="st">&quot;anthropic&quot;</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> problem(<span class="va">self</span>, settings):          <span class="co"># None = usable; otherwise the reason</span></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> no key: <span class="cf">return</span> <span class="st">&quot;no Anthropic API key: add DA_ANTHROPIC_API_KEY=… to .env and restart&quot;</span></span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> model(<span class="va">self</span>, model_id, settings):</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> ChatAnthropic(model<span class="op">=</span>model_id, anthropic_api_key<span class="op">=</span>settings.anthropic_api_key,</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>                             max_retries<span class="op">=</span><span class="dv">0</span>,                       <span class="co"># ← the GATEWAY retries, not the SDK</span></span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>                             default_request_timeout<span class="op">=</span>settings.llm_timeout_seconds,</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>                             max_tokens<span class="op">=</span>settings.llm_max_output_tokens, stream_usage<span class="op">=</span><span class="va">True</span>)</span></code></pre></div>
+<p>Why <code>max_retries=0</code>? The SDK could retry by itself, but
+then we couldn’t record each attempt, use the user’s settings, or switch
+to another model. So the gateway owns all retrying.</p>
+<p>The <strong>fake provider</strong> (<code>llm/fake.py</code>) has the
+same shape, but answers from a script, so tests can say “first fail with
+rate_limited, then answer ‘Hello’”.</p>
+<h2 id="h.5-failure-kinds-llmerrors.py">H.5 Failure kinds
+(<code>llm/errors.py</code>)</h2>
+<p>Every provider has its own exception classes.
+<code>classify(exception)</code> turns them into a few plain words, so
+settings can name them:</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>kind</th>
+<th>typical cause</th>
+<th>retried on same model by default?</th>
+<th>moves to next model by default?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timeout</code></td>
+<td>slower than <code>llm_timeout_seconds</code> (60)</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>rate_limited</code></td>
+<td>429 too many requests</td>
+<td>yes (waits at least <code>retry-after</code>)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>overloaded</code></td>
+<td>529 provider busy</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>server_error</code></td>
+<td>5xx</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>connection</code></td>
+<td>offline / unreachable</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>bad_output</code></td>
+<td>empty answer, or a tool call that isn’t valid JSON (“odd
+output”)</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>credit_exhausted</code></td>
+<td>out of credit / spend limit</td>
+<td><strong>no</strong></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>auth</code></td>
+<td>wrong key</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>model_not_found</code></td>
+<td>unknown model id</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>invalid_request</code></td>
+<td>our request is invalid (e.g. too long)</td>
+<td>no</td>
+<td><strong>no: fail at once</strong></td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>anything else</td>
+<td>no</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>The defaults are in the settings <code>llm_retry_on</code> and
+<code>llm_fallback_on</code>; you can change them.</p>
+<p>The gateway’s errors for callers:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Error</th>
+<th>HTTP</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LLMExhaustedError</code></td>
+<td>503 <code>llm_unavailable</code></td>
+<td>every retry and fallback failed; lists every attempt; “offline?”
+hint if all were connection errors</td>
+</tr>
+<tr>
+<td><code>LLMRequestError</code></td>
+<td>502 <code>llm_error</code></td>
+<td>a failure that retrying won’t fix</td>
+</tr>
+<tr>
+<td><code>LLMStreamBroken</code></td>
+<td>502</td>
+<td>failed in the middle of a streamed answer</td>
+</tr>
+<tr>
+<td><code>MissingApiKeyError</code></td>
+<td>503 <code>llm_not_configured</code></td>
+<td>no key, so no model can be called</td>
+</tr>
+<tr>
+<td><code>ModelUnavailableError</code></td>
+<td>422 <code>model_unavailable</code></td>
+<td>a model change was refused</td>
+</tr>
+<tr>
+<td><code>ConfirmationNeeded</code></td>
+<td>409 <code>confirmation_needed</code></td>
+<td>a model change needs <code>confirm=true</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h.6-the-gateways-loop-llmgateway.py-in-plain-words">H.6 The
+gateway’s loop (<code>llm/gateway.py</code>), in plain words</h2>
+<p><strong>Step 1: the list of models to try, each with its
+reason</strong> (<code>candidates()</code>):</p>
+<ol type="1">
+<li>the model asked for in this request → reason “asked for in this
+request”</li>
+<li>the model set for this assistant (<code>assistant_models</code>) →
+“set for the tasks assistant”</li>
+<li>the default model (<code>default_model</code>, Sonnet 5.5) → “the
+default model”</li>
+<li>the fallbacks in order (<code>llm_fallback_models</code>, Haiku 5.5)
+→ “fallback model #1”</li>
+</ol>
+<p>Duplicates are removed (the first, most specific reason wins).</p>
+<p><strong>Step 2: for each candidate:</strong></p>
+<pre><code>if it can&#39;t be used (not in catalog / disabled / provider has no key):
+    note &quot;skipped: &lt;why&gt;&quot;, go to the next model
+try up to (1 + llm_max_retries) times:
+    call the model
+    check the output (empty? broken tool call? → bad_output)
+    success  → record (tokens, cost) → return the answer + model + reason
+    failure  → classify → record the failed attempt
+        kind in llm_retry_on and tries left → wait (1s, 2s, 4s… at least retry-after, at most 60s), try again
+        kind in llm_fallback_on            → next model, reason &quot;used because X failed (kind)&quot;
+        otherwise                          → LLMRequestError immediately
+nothing worked → LLMExhaustedError(every attempt)
+(everything was skipped for lack of a key → MissingApiKeyError)</code></pre>
+<p><strong>Example timeline</strong> (what the demo shows). Sonnet is
+overloaded three times:</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>#</th>
+<th>model</th>
+<th>result</th>
+<th>what the gateway does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>claude-sonnet-5-5</td>
+<td>overloaded</td>
+<td>wait 1 s, retry</td>
+</tr>
+<tr>
+<td>2</td>
+<td>claude-sonnet-5-5</td>
+<td>overloaded</td>
+<td>wait 2 s, retry</td>
+</tr>
+<tr>
+<td>3</td>
+<td>claude-sonnet-5-5</td>
+<td>overloaded</td>
+<td>no retries left; <code>overloaded</code> is in fallback_on → next
+model</td>
+</tr>
+<tr>
+<td>4</td>
+<td>claude-haiku-5-5</td>
+<td>ok</td>
+<td>answer, reason: “fallback model #1; used because claude-sonnet-5-5
+failed (overloaded)”</td>
+</tr>
+</tbody>
+</table>
+<p>All four attempts are rows in <code>llm_calls</code> with the same
+<code>request_id</code>.</p>
+<p><strong>Step 3: recording</strong> (<code>_record</code>). Every
+attempt is written to the <code>llm_calls</code> table <strong>in its
+own transaction</strong>, so it is kept even if the rest of the request
+fails. Each row holds: - the time, request id, attempt number,
+assistant, conversation, provider, model; - <strong>reason</strong>,
+status (ok/error/stopped), error kind and message; - input/output
+tokens, whether they are estimated, cost, duration; - the prompt version
+and run id; - the <strong>input and output text, redacted</strong>,
+capped at 20,000 characters; - <code>meta.context</code>: what the
+context was made of.</p>
+<p>It also writes an <code>llm.call</code> line in the run file and a
+message on the live feed (topic <code>llm</code>).</p>
+<p><strong>Step 4: how LangGraph uses it.</strong>
+<code>GatewayChatModel</code> is a class that inherits LangChain’s
+<code>BaseChatModel</code>. Its <code>_generate()</code> calls
+<code>gateway.invoke()</code>, and its <code>_stream()</code> calls
+<code>gateway.stream()</code>. So LangGraph thinks it is talking to an
+ordinary model, but every call goes through retries, fallbacks and
+recording. Its <code>trace</code> list collects which model answered and
+why.</p>
+<h2 id="h.7-changing-models-is-checked">H.7 Changing models is
+checked</h2>
+<p><code>Gateway.check_change(current, new)</code>: -
+<strong>stop</strong> (<code>ModelUnavailableError</code>, 422) if the
+new model is not in the catalog, disabled, or its provider has no key; -
+<strong>warn</strong> if it is a higher tier, or its input or output
+price is at least <strong>1.5×</strong> the current one. Then
+<code>ConfirmationNeeded</code> (409) lists the warnings, and you resend
+with <code>&quot;confirm&quot;: true</code>.</p>
+<p>Used by: - <code>PUT /api/v2/llm/default {&quot;model&quot;, &quot;confirm&quot;}</code>
+and <code>assistant model use ID [--yes]</code>; -
+<code>PUT /api/v2/llm/fallbacks {&quot;models&quot;: [...], &quot;confirm&quot;}</code>; -
+<code>PUT /api/v2/assistants/{name}/model {&quot;model&quot;: &quot;…&quot; | null, &quot;confirm&quot;}</code>.</p>
+<p>The general <code>PATCH /api/v2/settings</code>
+<strong>refuses</strong> <code>default_model</code>,
+<code>assistant_models</code> and <code>llm_fallback_models</code>, so
+nobody can skip the check. The change is saved to
+<code>config.json</code>; if a <code>DA_DEFAULT_MODEL</code> in
+<code>.env</code> would hide it (env beats config.json), you get an
+error saying so.</p>
+<h2 id="h.8-usage-and-cost-llmusage.py">H.8 Usage and cost
+(<code>llm/usage.py</code>)</h2>
+<p><code>GET /api/v2/llm/usage?since=2026-12-01T00:00:00Z</code> (or
+<code>assistant usage --days 30</code>) returns:</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;total_cost_usd&quot;</span><span class="fu">:</span> <span class="fl">0.0146</span><span class="fu">,</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;totals&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="dt">&quot;calls&quot;</span><span class="fu">:</span> <span class="dv">20</span><span class="fu">,</span> <span class="dt">&quot;ok&quot;</span><span class="fu">:</span> <span class="dv">9</span><span class="fu">,</span> <span class="dt">&quot;failed&quot;</span><span class="fu">:</span> <span class="dv">11</span><span class="fu">,</span> <span class="dt">&quot;input_tokens&quot;</span><span class="fu">:</span> <span class="er">…</span><span class="fu">,</span> <span class="dt">&quot;output_tokens&quot;</span><span class="fu">:</span> <span class="er">…</span><span class="fu">},</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;by_model&quot;</span><span class="fu">:</span>     <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;key&quot;</span><span class="fu">:</span> <span class="st">&quot;claude-sonnet-5-5&quot;</span><span class="fu">,</span> <span class="dt">&quot;calls&quot;</span><span class="fu">:</span> <span class="er">…</span><span class="fu">,</span> <span class="dt">&quot;cost_usd&quot;</span><span class="fu">:</span> <span class="er">…</span><span class="fu">,</span> <span class="dt">&quot;avg_input_tokens&quot;</span><span class="fu">:</span> <span class="er">…</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;by_assistant&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="er">...</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;by_day&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="er">...</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;by_prompt_version&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="er">...</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;estimated_calls&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">}</span></span></code></pre></div>
+<p><code>GET /api/v2/llm/calls?conversation_id=…&amp;full=true</code>
+lists each attempt with its text.</p>
+<p><strong>Diego’s “why do simple questions cost a lot?”</strong>
+<code>avg_input_tokens</code> per assistant shows that each question
+also sends the system prompt, the remembered facts, the tool
+descriptions and the recent conversation. Each call’s
+<code>meta.context</code>
+(e.g. <code>{&quot;history_messages&quot;: 6, &quot;memories&quot;: 1, &quot;tools&quot;: 6, &quot;system_chars&quot;: 895}</code>)
+shows exactly what was sent. The model’s thinking is also billed as
+output.</p>
+<h2 id="h.9-the-four-assistants">H.9 The four assistants</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Assistant</th>
+<th>Purpose</th>
+<th>Tools</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>general</code></td>
+<td>general chat, writing, explanations</td>
+<td><code>remember</code></td>
+</tr>
+<tr>
+<td><code>personal</code></td>
+<td>knows you; finds things across your data</td>
+<td><code>remember</code>, <code>list_memories</code>,
+<code>forget</code>, <code>search</code></td>
+</tr>
+<tr>
+<td><code>calendar</code></td>
+<td>reads and changes the calendar</td>
+<td><code>remember</code>, <code>list_events</code>,
+<code>find_events</code>, <code>create_event</code>,
+<code>move_event</code>, <code>move_occurrence</code></td>
+</tr>
+<tr>
+<td><code>tasks</code></td>
+<td>reads and changes the to-do list</td>
+<td><code>remember</code>, <code>list_tasks</code>,
+<code>find_tasks</code>, <code>create_task</code>,
+<code>complete_task</code>, <code>update_task</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prompts</strong> (<code>agents/prompts.py</code>). Each
+system prompt is built from: - the common rules: be honest, never invent
+ids, ask when ambiguous, ask one question when vague, the latest
+instruction wins, only change data with tools; - today’s date and your
+time zone; - the assistant’s role; - the remembered facts; - your style
+setting (<code>assistant_styles</code>,
+e.g. <code>{&quot;*&quot;: &quot;short answers&quot;}</code>); - the conversation
+summary.</p>
+<p>The <strong>prompt version</strong> is the first 8 characters of a
+hash (SHA-256) of the prompt template. It is recorded on every call and
+answer.</p>
+<p><strong>Tools</strong> (<code>agents/tools.py</code>): - Each tool
+opens <code>ctx.unit_of_work()</code> and calls the <strong>M3
+services</strong> with actor <code>agent:&lt;assistant&gt;</code>, so
+the same rules apply as for the API, and history shows the assistant
+made the change. - Errors (e.g. “end must be after start”) are returned
+to the model as text (“Error: … Nothing was changed.”) so it can correct
+itself, instead of crashing. - Tools that change something accept an
+<strong>id or a title</strong>. <code>_pick()</code> resolves it: exact
+id → exact title → titles containing the words. <strong>If more than one
+record matches, the tool returns the options and changes
+nothing:</strong></p>
+<div class="sourceCode" id="cb26"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;ambiguous&quot;</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span> <span class="dt">&quot;nothing_changed&quot;</span><span class="fu">:</span> <span class="kw">true</span><span class="fu">,</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;message&quot;</span><span class="fu">:</span> <span class="st">&quot;&#39;report&#39; matches 3 open tasks. Ask the user which one.&quot;</span><span class="fu">,</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;options&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;title&quot;</span><span class="fu">:</span> <span class="st">&quot;Draft the report&quot;</span><span class="fu">}</span><span class="ot">,</span> <span class="fu">{</span><span class="dt">&quot;id&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;title&quot;</span><span class="fu">:</span> <span class="st">&quot;Send the report&quot;</span><span class="fu">}</span><span class="ot">,</span> <span class="er">…</span><span class="ot">]</span><span class="fu">}</span></span></code></pre></div>
+<p>This is “the report matches three things” handled by code, not just
+by asking the model nicely.</p>
+<p><strong>Memories.</strong> Every assistant has the
+<code>remember</code> tool, and every system prompt lists all memories.
+So “remember never schedule on Fridays”, told to <em>any</em> assistant,
+is seen by the calendar assistant. A memory’s <code>source</code> says
+which conversation it came from.</p>
+<p><strong>The LangGraph loop</strong> (<code>build_graph</code> in
+<code>agents/chat.py</code>):</p>
+<div class="sourceCode" id="cb27"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>graph <span class="op">=</span> StateGraph(MessagesState)          <span class="co"># the state = the list of messages so far</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>graph.add_node(<span class="st">&quot;model&quot;</span>, call_model)        <span class="co"># ask the model (through the gateway)</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>graph.add_node(<span class="st">&quot;tools&quot;</span>, ToolNode(tools))   <span class="co"># run the tools the model asked for</span></span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>graph.add_edge(START, <span class="st">&quot;model&quot;</span>)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>graph.add_conditional_edges(<span class="st">&quot;model&quot;</span>, tools_condition)   <span class="co"># tool calls? → &quot;tools&quot;, else </span><span class="re">END</span></span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>graph.add_edge(<span class="st">&quot;tools&quot;</span>, <span class="st">&quot;model&quot;</span>)           <span class="co"># tool results go back to the model</span></span></code></pre></div>
+<p><code>llm_max_steps</code> (8) limits the rounds. A model that never
+stops calling tools is cut off with “I stopped after 8 steps…”.</p>
+<h2 id="h.10-conversations-agentschat.py">H.10 Conversations
+(<code>agents/chat.py</code>)</h2>
+<p>One turn of
+<code>ChatService.send(assistant, text, conversation_id=None, model=None)</code>:</p>
+<ol type="1">
+<li><strong>Save the user’s message first.</strong> If there’s no
+<code>conversation_id</code>, a new conversation is created (titled from
+the first words). Because it’s saved before any model call, it’s there
+even if every model fails, and readable offline.</li>
+<li><strong>Build the context</strong>: system prompt + the summary of
+older messages + the newest <code>llm_context_messages</code> (20)
+messages.</li>
+<li><strong>Run the LangGraph loop</strong> with the gateway’s model and
+this assistant’s tools.</li>
+<li><strong>Save the answer</strong> with <code>meta</code>: model, all
+models used, reason, cost, <code>actions</code> (what was changed),
+prompt version, context.</li>
+<li>If older messages no longer fit, <strong>queue a
+<code>conversation.summarize</code> job</strong> (M4 queue). It asks the
+model (as assistant <code>summarizer</code>, so its cost is recorded) to
+fold them into <code>conversation.summary</code>, up to
+<code>summary_upto</code>.</li>
+</ol>
+<p>The answer you get back:</p>
+<div class="sourceCode" id="cb28"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;conversation_id&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;message_id&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;reply&quot;</span><span class="fu">:</span> <span class="st">&quot;Done: Pay rent is marked complete.&quot;</span><span class="fu">,</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;model&quot;</span><span class="fu">:</span> <span class="st">&quot;claude-sonnet-5-5&quot;</span><span class="fu">,</span> <span class="dt">&quot;reason&quot;</span><span class="fu">:</span> <span class="st">&quot;the default model&quot;</span><span class="fu">,</span> <span class="dt">&quot;cost_usd&quot;</span><span class="fu">:</span> <span class="fl">0.0012</span><span class="fu">,</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;actions&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="fu">{</span><span class="dt">&quot;action&quot;</span><span class="fu">:</span> <span class="st">&quot;task.completed&quot;</span><span class="fu">,</span> <span class="dt">&quot;task_id&quot;</span><span class="fu">:</span> <span class="st">&quot;…&quot;</span><span class="fu">,</span> <span class="dt">&quot;title&quot;</span><span class="fu">:</span> <span class="st">&quot;Pay rent&quot;</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a> <span class="dt">&quot;prompt_version&quot;</span><span class="fu">:</span> <span class="st">&quot;db7f93c6&quot;</span><span class="fu">,</span> <span class="dt">&quot;context&quot;</span><span class="fu">:</span> <span class="fu">{</span><span class="er">…</span><span class="fu">}}</span></span></code></pre></div>
+<p><strong>Offline</strong>: <code>GET /api/v2/conversations</code> and
+<code>/conversations/{id}/messages</code> only read SQLite.
+<strong>After a restart</strong>: send the <code>conversation_id</code>;
+the context is rebuilt from the database every turn, so nothing is
+lost.</p>
+<p><strong>Message order fix</strong>: each new message is made at least
+1 microsecond later than the previous one, because Windows’ clock can
+give two quick saves the same time.</p>
+<h2 id="h.11-streaming-answers-and-the-stop-button">H.11 Streaming
+answers and the stop button</h2>
+<p><code>POST /api/v2/assistants/{name}/chat/stream</code> returns
+Server-Sent Events: <code>start</code>, <code>conversation</code>,
+<code>chunk</code>…, <code>done</code> (model, cost, actions),
+<code>end</code>; or <code>error</code> if every model failed.</p>
+<ul>
+<li><strong>Fallback only before the first piece.</strong> Once text is
+on screen, silently switching models would splice two answers together.
+So a failure after that ends the stream with
+<code>LLMStreamBroken</code>.</li>
+<li><strong>Stop really stops.</strong> LangGraph runs the model in its
+own thread, so closing our side isn’t enough. A stop switch
+(<code>threading.Event</code>) is checked after every piece, and the
+provider’s stream is closed. What was shown is saved, marked
+<code>stopped</code>. The attempt is recorded as <code>stopped</code>,
+with <em>estimated</em> tokens (about 4 characters per token, marked
+<code>estimated</code>), because the provider still bills for what it
+produced.</li>
+<li><code>streaming.py</code> now produces each piece in a worker thread
+(<code>asyncio.to_thread</code>), so the server stays responsive while
+the model writes.</li>
+</ul>
+<h2 id="h.12-better-or-worse-prompt-versions-and-the-eval">H.12 “Better
+or worse?”: prompt versions and the eval</h2>
+<ul>
+<li>Every call and answer records the prompt version, so
+<code>/llm/usage</code> → <code>by_prompt_version</code> compares cost
+and failures before and after a teammate’s rewrite.</li>
+<li><code>assistant eval</code> runs the cases in
+<code>agents/eval_cases.json</code>, for example “doesn’t guess between
+three reports” or “remembers a preference”. It uses the
+<strong>real</strong> model, but in a <strong>scratch database</strong>
+(a temporary copy with your settings and model catalog), so your real
+data is untouched. Each case has simple checks: which change was made
+(or none), words the answer must contain, a word limit. The results,
+with prompt versions and cost, are appended to
+<code>&lt;data folder&gt;/evals.jsonl</code>. Compare two lines to see
+whether things got better or worse. The eval’s cost is recorded under
+assistant <code>eval:&lt;name&gt;</code>.</li>
+</ul>
+<h2 id="h.13-new-settings-in-m5-all-change-live">H.13 New settings in M5
+(all change live)</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>default_model</code></td>
+<td><code>claude-sonnet-5-5</code></td>
+<td>changed only through the checked endpoints /
+<code>assistant model use</code></td>
+</tr>
+<tr>
+<td><code>llm_fallback_models</code></td>
+<td><code>[&quot;claude-haiku-5-5&quot;]</code></td>
+<td>order of alternatives (checked)</td>
+</tr>
+<tr>
+<td><code>assistant_models</code></td>
+<td><code>{}</code></td>
+<td>model per assistant (checked)</td>
+</tr>
+<tr>
+<td><code>llm_max_retries</code></td>
+<td>2</td>
+<td>extra tries on the same model</td>
+</tr>
+<tr>
+<td><code>llm_retry_wait_seconds</code></td>
+<td>1.0</td>
+<td>first wait; doubles</td>
+</tr>
+<tr>
+<td><code>llm_timeout_seconds</code></td>
+<td>60</td>
+<td>slower = failed</td>
+</tr>
+<tr>
+<td><code>llm_retry_on</code> / <code>llm_fallback_on</code></td>
+<td>see H.5</td>
+<td>which failures retry / fall back</td>
+</tr>
+<tr>
+<td><code>llm_max_output_tokens</code></td>
+<td>8192</td>
+<td>longest answer</td>
+</tr>
+<tr>
+<td><code>llm_context_messages</code></td>
+<td>20</td>
+<td>recent messages sent</td>
+</tr>
+<tr>
+<td><code>llm_max_steps</code></td>
+<td>8</td>
+<td>model ↔︎ tool rounds</td>
+</tr>
+<tr>
+<td><code>assistant_styles</code></td>
+<td><code>{}</code></td>
+<td>e.g. <code>{&quot;*&quot;: &quot;short answers&quot;}</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="h.14-diegos-scenario-answered">H.14 Diego’s scenario,
+answered</h2>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What happens in the code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>prefers short answers</td>
+<td><code>assistant_styles {&quot;*&quot;: &quot;short answers&quot;}</code> goes into every
+system prompt</td>
+</tr>
+<tr>
+<td>“the report” matches three</td>
+<td><code>complete_task</code> returns the options and changes nothing;
+the model asks which</td>
+</tr>
+<tr>
+<td>vague; changes his mind</td>
+<td>the prompt says ask one question and the latest instruction wins;
+every change is in <code>actions</code> and can be undone through
+history (M2)</td>
+</tr>
+<tr>
+<td>“remember never schedule on Fridays”</td>
+<td><code>remember</code> tool → Memory row → shown to every
+assistant</td>
+</tr>
+<tr>
+<td>slow / odd output / rate limit</td>
+<td>timeout, bad_output and rate_limited are retried, then fall back to
+Haiku; the answer’s <code>reason</code> says why</td>
+</tr>
+<tr>
+<td>out of credit</td>
+<td>credit_exhausted isn’t retried, it falls back at once; if all fail →
+503 listing the attempts</td>
+</tr>
+<tr>
+<td>offline, yesterday’s conversation</td>
+<td>reading conversations needs no model; asking gives 503 with an
+“offline” hint</td>
+</tr>
+<tr>
+<td>continues after restart</td>
+<td>send the <code>conversation_id</code>; the context is rebuilt from
+the database</td>
+</tr>
+<tr>
+<td>teammate rewrote prompts</td>
+<td>prompt versions recorded; usage by version;
+<code>assistant eval</code> pass rate and cost</td>
+</tr>
+<tr>
+<td>month-end cost</td>
+<td><code>/llm/usage</code>: total, by model/assistant/day, average
+tokens sent; each call’s context</td>
+</tr>
+</tbody>
+</table>
+<h1 id="part-i-one-request-followed-through-every-layer">Part I: One
+request followed through every layer</h1>
+<p><strong>Diego types:</strong>
+<code>assistant chat tasks &quot;mark the report done&quot;</code>, and there are
+three tasks with “report” in the title.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>#</th>
+<th>Layer / file</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>cli.py</code></td>
+<td><code>main()</code> parses <code>chat tasks &quot;…&quot;</code>;
+<code>startup()</code> loads settings (M1), logging, observability;
+<code>obs.run(&quot;cli.chat&quot;)</code> starts a run file</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>cli.py → services.AppContext</code></td>
+<td>builds the app parts: database engine (<code>db.init_db</code>,
+migrations up to 0005), queue, worker, <strong>gateway</strong>,
+<strong>chat service</strong></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>agents/chat.py: _start</code></td>
+<td>one unit of work: create the Conversation; save the user’s Message
+(ordered time) → COMMIT</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>agents/chat.py: _prepare</code></td>
+<td>read recent messages; <code>ToolBox</code> makes the tasks tools;
+read memories; build the system prompt (rules + date + role + memories +
+style); version <code>db7f93c6</code>; create
+<code>GatewayChatModel(assistant=&quot;tasks&quot;, …)</code>; build the LangGraph
+graph</td>
+</tr>
+<tr>
+<td>5</td>
+<td>LangGraph → <code>GatewayChatModel._generate</code> →
+<code>Gateway.invoke</code></td>
+<td>candidates: [sonnet “the default model”, haiku “fallback #1”];
+sonnet usable (key present)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>llm/providers.py</code></td>
+<td><code>ChatAnthropic(model=&quot;claude-sonnet-5-5&quot;, max_retries=0, …)</code>
+with the 6 tool descriptions bound</td>
+</tr>
+<tr>
+<td>7</td>
+<td>internet → Claude</td>
+<td>the model replies: “call <code>complete_task</code> with
+task=‘report’”</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>gateway._record</code></td>
+<td><code>llm_calls</code> row: ok, tokens, cost $0.00x, reason, prompt
+version, redacted text (own transaction); run-file line; feed
+message</td>
+</tr>
+<tr>
+<td>9</td>
+<td>LangGraph <code>ToolNode</code> →
+<code>tools.complete_task</code></td>
+<td><code>unit_of_work</code>: list open tasks;
+<code>_pick(&quot;report&quot;)</code> finds 3 matches → returns
+<code>{&quot;ambiguous&quot;: true, &quot;options&quot;: […]}</code>, <strong>nothing
+changed</strong></td>
+</tr>
+<tr>
+<td>10</td>
+<td>LangGraph → model again (steps 5–8)</td>
+<td>the model sees the tool result and writes “Which one: Draft the
+report, Send the report, or Review report numbers?”</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>chat._finish</code></td>
+<td>save the assistant Message with meta (model, reason, cost,
+actions=[], prompt version, context)</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>cli.py</code></td>
+<td>prints the answer and
+<code>[claude-sonnet-5-5: the default model; $0.00…; conversation &lt;id&gt;]</code></td>
+</tr>
+<tr>
+<td>13</td>
+<td>Diego</td>
+<td><code>assistant chat tasks &quot;the one to Ana&quot; --conversation &lt;id&gt;</code>:
+the context now includes the earlier turn; the model calls
+<code>complete_task(&quot;Send the report to Ana&quot;)</code> → 1 match →
+<code>TaskService.update(status=done, actor=&quot;agent:tasks&quot;)</code> →
+history line + hook job (M4) → answer “Done.” with
+<code>actions: [task.completed]</code></td>
+</tr>
+</tbody>
+</table>
+<p>If Sonnet were overloaded at step 7, the gateway would retry twice,
+then use Haiku, record all four attempts, and <code>reason</code> would
+say why. If there were no network at all, every attempt would fail with
+<code>connection</code>, Diego would get the “offline” error, and his
+message would still be saved.</p>
+<h1 id="part-j-how-the-tests-work">Part J: How the tests work</h1>
+<p>Run <code>pytest</code>. The result at the end of M5 is <strong>253
+passed, 2 skipped</strong> (the 2 skipped need the real seed folder,
+which exists only on your other machine).</p>
+<p><strong>Isolation</strong> (<code>tests/conftest.py</code>), applied
+to every test automatically: - removes your own <code>DA_*</code>
+environment variables; - runs in a temporary folder (so your real
+<code>.env</code> is never read); - uses a temporary data folder.</p>
+<p>So tests never touch your data or need the internet.</p>
+<p>Useful fixtures:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Fixture</th>
+<th>Gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>settings</code></td>
+<td>settings pointing at the temporary data folder</td>
+</tr>
+<tr>
+<td><code>engine</code></td>
+<td>a fresh, fully migrated database</td>
+</tr>
+<tr>
+<td><code>fake</code></td>
+<td>a <code>FakeProvider</code> (scripted pretend models)</td>
+</tr>
+<tr>
+<td><code>llm_ctx</code></td>
+<td>a full <code>AppContext</code> with fake models
+<code>fake-large</code> (default), <code>fake-small</code> (fallback),
+<code>fake-huge</code> (tier 3), no waiting between retries</td>
+</tr>
+</tbody>
+</table>
+<p>How a fake-model test reads:</p>
+<div class="sourceCode" id="cb29"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_when_retries_run_out_the_next_model_answers_and_says_why(llm_ctx, fake):</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    fake.script(<span class="st">&quot;fake-large&quot;</span>, <span class="op">*</span>[ProviderError(<span class="st">&quot;rate_limited&quot;</span>)] <span class="op">*</span> <span class="dv">3</span>)   <span class="co"># large fails 3 times</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> llm_ctx.gateway.invoke(HI)</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.model <span class="op">==</span> <span class="st">&quot;fake-small&quot;</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> result.reason <span class="op">==</span> <span class="st">&quot;fallback model #1; used because fake-large failed (rate_limited)&quot;</span></span></code></pre></div>
+<p>What each test file covers:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>File</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_config.py</code></td>
+<td>sources &amp; priority, errors, hot reload, save/rollback</td>
+</tr>
+<tr>
+<td><code>test_logging_and_observability.py</code></td>
+<td>redaction, run files</td>
+</tr>
+<tr>
+<td><code>test_domain.py</code></td>
+<td>records, time zones, schema upgrades</td>
+</tr>
+<tr>
+<td><code>test_store.py</code></td>
+<td>CRUD, history, merge/conflict (with threads), trash rules,
+search</td>
+</tr>
+<tr>
+<td><code>test_migrations_and_retention.py</code></td>
+<td>upgrade keeps and converts data, downgrade, backups, retention</td>
+</tr>
+<tr>
+<td><code>test_boundary_and_recurrence.py</code></td>
+<td>path tricks, repeats, clock changes, clashes</td>
+</tr>
+<tr>
+<td><code>test_api.py</code></td>
+<td>token, errors, If-Match, idempotency, limits, v1/v2, hooks</td>
+</tr>
+<tr>
+<td><code>test_cli_and_seed.py</code></td>
+<td>CLI commands, seed import</td>
+</tr>
+<tr>
+<td><code>test_jobs.py</code></td>
+<td>queue, retries, dead jobs, leases, schedules, missed rules</td>
+</tr>
+<tr>
+<td><code>test_background_api.py</code></td>
+<td>uploads, imports, streaming, feed, responsiveness</td>
+</tr>
+<tr>
+<td><code>test_gateway.py</code></td>
+<td>retry, fallback, exhausted error, model checks, cost, streaming,
+<strong>key never leaks</strong></td>
+</tr>
+<tr>
+<td><code>test_assistants.py</code></td>
+<td>tools via services, ambiguity, memories, style, restart, offline,
+summaries, stop</td>
+</tr>
+<tr>
+<td><code>test_llm_api.py</code></td>
+<td>M5 endpoints, error codes, no key in any response</td>
+</tr>
+<tr>
+<td><code>test_llm_cli_and_eval.py</code></td>
+<td><code>model</code>, <code>usage</code>, <code>chat</code>,
+<code>eval</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="part-k-problems-we-hit-and-how-we-fixed-them">Part K: Problems
+we hit and how we fixed them</h1>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Cause</th>
+<th>Fix</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Restoring a project also restored a task deleted separately
+(M2)</td>
+<td>“deleted together” was decided by equal timestamps; Windows’ clock
+is coarse</td>
+<td>an explicit <code>deleted_with</code> field</td>
+<td>don’t use times to mean “same action”</td>
+</tr>
+<tr>
+<td>A hook test sometimes failed (M3)</td>
+<td>two hook threads delivered out of order</td>
+<td>deliver with one thread (later: queue jobs)</td>
+<td>order matters for events</td>
+</tr>
+<tr>
+<td><code>DetachedInstanceError</code> after commit (M4)</td>
+<td>reading a database object after its session closed</td>
+<td><code>expire_on_commit=False</code>; use plain dicts</td>
+<td>finish reading before the session ends</td>
+</tr>
+<tr>
+<td>WebSocket refusal test passed for the wrong reason (M4)</td>
+<td>the test client sent <code>Host: testserver</code></td>
+<td>full <code>ws://127.0.0.1</code> URLs</td>
+<td>check <em>why</em> a test passes</td>
+</tr>
+<tr>
+<td>Timezone test ignored the change (M4)</td>
+<td>an env var outranks config.json</td>
+<td>tests write settings into config.json</td>
+<td>remember the priority order</td>
+</tr>
+<tr>
+<td><code>assistant serve</code> couldn’t host the WebSocket (M4)</td>
+<td>missing <code>websockets</code> package</td>
+<td>installed and pinned</td>
+<td></td>
+</tr>
+<tr>
+<td>Token counts showed as <code>[REDACTED]</code> (M5)</td>
+<td>the redaction rule matched “token” inside “input_tokens”</td>
+<td>the rule now matches “token” but not “tokens”</td>
+<td></td>
+</tr>
+<tr>
+<td>A stopped stream kept running (M5)</td>
+<td>LangGraph runs the model in its own thread</td>
+<td>a stop switch checked after every piece</td>
+<td></td>
+</tr>
+<tr>
+<td>Messages came back in the wrong order (M5)</td>
+<td>two saves in the same clock tick, then sorted by random id</td>
+<td>each message at least 1 µs after the previous</td>
+<td>Windows clock again</td>
+</tr>
+<tr>
+<td>The eval couldn’t find models (M5)</td>
+<td>its scratch database had only the seeded catalog</td>
+<td>copy the user’s catalog into it</td>
+<td></td>
+</tr>
+<tr>
+<td>Your other machine: circular <code>ImportError</code></td>
+<td>your local <code>boundary.py</code> contained cli.py’s code; the
+branch was 21 commits behind</td>
+<td><code>git checkout -- src/assistant/boundary.py</code>,
+<code>git pull</code>, reinstall</td>
+<td>compare with git before running</td>
+</tr>
+</tbody>
+</table>
+<h1 id="part-l-explaining-the-project-to-a-reviewer">Part L: Explaining
+the project to a reviewer</h1>
+<h2 id="l.1-the-two-minute-explanation">L.1 The two-minute
+explanation</h2>
+<blockquote>
+<p>“It’s the back end of a personal assistant that runs entirely on the
+user’s machine. It’s built in layers. <strong>M1</strong> is the
+foundation: settings from five sources with a clear priority, hot
+reload, logs that mask secrets, and an observability system with one
+file per run. <strong>M2</strong> is the data layer: SQLite through a
+Store and Repositories, with migrations, full history with restore,
+optimistic merging of concurrent edits, a trash, full-text search and
+retention rules. <strong>M3</strong> puts a service layer on top, where
+all the rules live, and exposes it through a local FastAPI API,
+protected by a token, localhost only, with a strict folder boundary,
+stale-update protection and idempotent retries. <strong>M4</strong> adds
+background work without Redis: a job queue in SQLite with retries, dead
+jobs, schedules that handle missed runs, resumable uploads, streaming
+and a live WebSocket feed. <strong>M5</strong> adds one LLM gateway
+every model call goes through. It chooses the model and records why,
+retries and falls back according to user settings, records every attempt
+with tokens and cost, and checks model changes. On top of it are four
+LangGraph assistants that change data only through the services, refuse
+to guess when a request is ambiguous, and keep conversations that
+survive restarts and work offline for reading.”</p>
+</blockquote>
+<h2 id="l.2-practice-questions-answers-are-in-this-guide">L.2 Practice
+questions (answers are in this guide)</h2>
+<ol type="1">
+<li>If <code>config.json</code> says <code>log_level=WARNING</code> and
+<code>.env</code> says <code>DEBUG</code>, which wins? (D.2)</li>
+<li>Why can’t <code>data_dir</code> be set in <code>config.json</code>?
+(D.2)</li>
+<li>What is a “run”, and where is its file? (D.5)</li>
+<li>How does a note saved by an old release still open? (D.6)</li>
+<li>What is a transaction, and why do we use
+<code>BEGIN IMMEDIATE</code>? (B.4, E.3)</li>
+<li>Two people edit the same task at the same time: when is it merged,
+and when do you get 409? (E.7)</li>
+<li>Why does <code>deleted_with</code> exist? (E.9, K)</li>
+<li>What does the access boundary refuse, and why the same answer for
+“missing” and “forbidden”? (F.7)</li>
+<li>What are <code>If-Match</code> and <code>Idempotency-Key</code> for?
+(F.6)</li>
+<li>Why is the job queue a SQLite table? What is the outbox pattern?
+(G.2)</li>
+<li>The laptop was off all weekend: what happens to reminders, briefings
+and alerts? (G.4)</li>
+<li>How does the cache know it is out of date? (G.8)</li>
+<li>Why does the gateway set <code>max_retries=0</code> on the SDK?
+(H.4)</li>
+<li>Which failure kinds are retried, and which fall back? Why isn’t
+credit_exhausted retried? (H.5)</li>
+<li>Explain the exhausted error and what it contains. (H.5, H.6)</li>
+<li>How is cost calculated? Calculate 1000 input + 500 output tokens on
+Sonnet. (H.3)</li>
+<li>What happens when you switch the default to Opus? (H.7)</li>
+<li>How does the code (not just the prompt) prevent acting on the wrong
+“report”? (H.9)</li>
+<li>How does “remember never schedule on Fridays” reach the calendar
+assistant? (H.9)</li>
+<li>Why are only the last 20 messages sent, and what happens to older
+ones? (H.10)</li>
+<li>Why does streaming only fall back before the first piece?
+(H.11)</li>
+<li>How would you tell whether a prompt rewrite made things better?
+(H.12)</li>
+<li>How do tests avoid the network and the real model? (J)</li>
+<li>Where could a secret leak, and what stops it? (D.3, D.4, H.6,
+<code>test_the_key_never_reaches_records_logs_or_errors</code>)</li>
+</ol>
+<h1 id="part-m-glossary">Part M: Glossary</h1>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>actor</strong></td>
+<td>who made a change (<code>user</code>, <code>seed-import</code>,
+<code>agent:tasks</code>…); stored in history</td>
+</tr>
+<tr>
+<td><strong>Alembic</strong></td>
+<td>the tool that runs database migrations</td>
+</tr>
+<tr>
+<td><strong>AppContext</strong></td>
+<td>the running app’s shared parts (settings, database, queue, worker,
+gateway, chat)</td>
+</tr>
+<tr>
+<td><strong>assistant</strong></td>
+<td>one of general, personal, calendar, tasks</td>
+</tr>
+<tr>
+<td><strong>atomic write</strong></td>
+<td>write a temp file, then swap it in, so there’s never half a
+file</td>
+</tr>
+<tr>
+<td><strong>boundary / workspace</strong></td>
+<td>the folders the app may touch, by name</td>
+</tr>
+<tr>
+<td><strong>candidate</strong></td>
+<td>a model the gateway will try, with its reason</td>
+</tr>
+<tr>
+<td><strong>catalog</strong></td>
+<td>the table of models and prices</td>
+</tr>
+<tr>
+<td><strong>clash</strong></td>
+<td>two events overlapping in time</td>
+</tr>
+<tr>
+<td><strong>context (LLM)</strong></td>
+<td>everything sent to the model in one call</td>
+</tr>
+<tr>
+<td><strong>ContextVar</strong></td>
+<td>a variable separate per concurrent request/thread</td>
+</tr>
+<tr>
+<td><strong>dead job</strong></td>
+<td>a job that ran out of attempts; waits for the user to retry</td>
+</tr>
+<tr>
+<td><strong>dedupe key</strong></td>
+<td>stops two identical jobs waiting at the same time</td>
+</tr>
+<tr>
+<td><strong>ETag / If-Match</strong></td>
+<td>“this is the version I saw” protection against stale edits</td>
+</tr>
+<tr>
+<td><strong>fake provider</strong></td>
+<td>pretend models for tests and demos</td>
+</tr>
+<tr>
+<td><strong>fallback</strong></td>
+<td>trying the next model after one fails</td>
+</tr>
+<tr>
+<td><strong>feed</strong></td>
+<td>the live stream of progress messages (WebSocket)</td>
+</tr>
+<tr>
+<td><strong>FTS5</strong></td>
+<td>SQLite full-text search</td>
+</tr>
+<tr>
+<td><strong>gateway</strong></td>
+<td>the one door every model call goes through</td>
+</tr>
+<tr>
+<td><strong>hook</strong></td>
+<td>a local script told about changes</td>
+</tr>
+<tr>
+<td><strong>hot reload</strong></td>
+<td>applying changed settings without a restart</td>
+</tr>
+<tr>
+<td><strong>idempotency key</strong></td>
+<td>makes a retried request happen only once</td>
+</tr>
+<tr>
+<td><strong>job / queue / worker</strong></td>
+<td>background work / its waiting line / the threads that run it</td>
+</tr>
+<tr>
+<td><strong>LangChain / LangGraph</strong></td>
+<td>the model interface / the agent loop builder</td>
+</tr>
+<tr>
+<td><strong>lease</strong></td>
+<td>“I’m still working on this job until…”; lets crashed jobs be
+recovered</td>
+</tr>
+<tr>
+<td><strong>memory</strong></td>
+<td>a fact the assistant remembers about you</td>
+</tr>
+<tr>
+<td><strong>migration</strong></td>
+<td>a controlled change to the database’s shape</td>
+</tr>
+<tr>
+<td><strong>observability / run</strong></td>
+<td>the record of what the app did / one unit of work and its file</td>
+</tr>
+<tr>
+<td><strong>ORM</strong></td>
+<td>Python classes standing for tables (SQLAlchemy)</td>
+</tr>
+<tr>
+<td><strong>outbox pattern</strong></td>
+<td>saving a job in the same transaction as the change that caused
+it</td>
+</tr>
+<tr>
+<td><strong>override</strong></td>
+<td>one changed or cancelled occurrence of a repeating event</td>
+</tr>
+<tr>
+<td><strong>prompt / system prompt</strong></td>
+<td>the instructions sent to the model with every call</td>
+</tr>
+<tr>
+<td><strong>prompt version</strong></td>
+<td>a short hash identifying the prompt’s text</td>
+</tr>
+<tr>
+<td><strong>provider</strong></td>
+<td>where models come from (anthropic, fake)</td>
+</tr>
+<tr>
+<td><strong>redaction</strong></td>
+<td>replacing secrets with <code>[REDACTED]</code> before writing</td>
+</tr>
+<tr>
+<td><strong>repository</strong></td>
+<td>the class that reads and writes one kind of record</td>
+</tr>
+<tr>
+<td><strong>retention</strong></td>
+<td>rules for how long data is kept</td>
+</tr>
+<tr>
+<td><strong>RRULE</strong></td>
+<td>the iCalendar rule for repeats
+(<code>FREQ=WEEKLY;BYDAY=MO</code>)</td>
+</tr>
+<tr>
+<td><strong>schema_version / version</strong></td>
+<td>the shape of a record / its edit counter</td>
+</tr>
+<tr>
+<td><strong>SecretStr</strong></td>
+<td>a value that prints as <code>**********</code></td>
+</tr>
+<tr>
+<td><strong>service layer</strong></td>
+<td>where the application rules live (<code>services.py</code>)</td>
+</tr>
+<tr>
+<td><strong>SSE</strong></td>
+<td>Server-Sent Events: text sent bit by bit</td>
+</tr>
+<tr>
+<td><strong>Store</strong></td>
+<td>the data layer’s front door; one transaction</td>
+</tr>
+<tr>
+<td><strong>token (API)</strong></td>
+<td>the password for the local API</td>
+</tr>
+<tr>
+<td><strong>token (LLM)</strong></td>
+<td>a unit of text (~4 characters) used for pricing</td>
+</tr>
+<tr>
+<td><strong>tool (LLM)</strong></td>
+<td>a function the model may ask us to run</td>
+</tr>
+<tr>
+<td><strong>transaction</strong></td>
+<td>a group of changes saved all together or not at all</td>
+</tr>
+<tr>
+<td><strong>trash / soft delete / purge</strong></td>
+<td>deleted but restorable / deleting that way / deleting forever</td>
+</tr>
+<tr>
+<td><strong>unit of work</strong></td>
+<td>one transaction through the services
+(<code>ctx.unit_of_work()</code>)</td>
+</tr>
+<tr>
+<td><strong>WAL</strong></td>
+<td>SQLite mode where readers don’t block the writer</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>
