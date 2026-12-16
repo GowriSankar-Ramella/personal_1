@@ -49,7 +49,9 @@ RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "de
               "missed_grace_minutes", "max_upload_bytes", "llm_max_retries", "llm_retry_wait_seconds",
               "llm_timeout_seconds", "llm_retry_on", "llm_fallback_on", "llm_fallback_models",
               "llm_max_output_tokens", "llm_context_messages", "llm_max_steps", "assistant_models",
-              "assistant_styles"}
+              "assistant_styles", "assistant_workspaces", "knowledge_embedder", "knowledge_chunk_size",
+              "knowledge_chunk_overlap", "knowledge_top_k", "knowledge_min_relevance",
+              "knowledge_conflict_check", "knowledge_max_file_bytes"}
 
 # What local scripts can subscribe to (see hooks.py). "*" means everything.
 HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened", "task.deleted",
@@ -58,10 +60,12 @@ HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened"
 
 # The kinds of background job (see jobs.py and job_handlers.py).
 JOB_KINDS = {"hook.deliver", "reminder", "daily_briefing", "event_alerts", "retention",
-             "import.seed", "upload.check", "conversation.summarize"}
+             "import.seed", "upload.check", "conversation.summarize", "knowledge.index",
+             "knowledge.refresh", "knowledge.conflicts", "knowledge.rebuild"}
 
 # The assistants (M5). See assistant/agents/.
-ASSISTANTS = {"general", "personal", "calendar", "tasks"}
+ASSISTANTS = {"general", "personal", "calendar", "tasks",
+              "docs", "research", "tables"}           # M6: over the user's documents
 
 # How a model call can fail (see llm/errors.py). Used to choose what is retried
 # on the same model and what moves on to the next model.
@@ -147,6 +151,15 @@ class Settings(BaseSettings):
     llm_max_steps: int = Field(8, ge=1, le=50)                # model <-> tool rounds in one answer
     assistant_models: dict[str, str] = {}                     # e.g. {"tasks": "claude-haiku-5-5"}
     assistant_styles: dict[str, str] = {}                     # e.g. {"*": "short answers"}; "*" = all
+    # Knowledge (M6): the user's documents, indexed locally.
+    assistant_workspaces: dict[str, list[str]] = {}           # e.g. {"docs": ["research"]}; missing = all
+    knowledge_embedder: Literal["auto", "minilm", "hash"] = "auto"   # auto: minilm if set up, else hash
+    knowledge_chunk_size: int = Field(1000, ge=200, le=8000)  # characters per passage
+    knowledge_chunk_overlap: int = Field(150, ge=0, le=2000)
+    knowledge_top_k: int = Field(6, ge=1, le=30)              # passages given to an assistant per search
+    knowledge_min_relevance: float = Field(0.35, ge=0.0, le=1.0)    # below this: "not in the documents"
+    knowledge_conflict_check: bool = True                     # ask the model whether sources disagree
+    knowledge_max_file_bytes: int = Field(25_000_000, ge=1024)
 
     # Set by load_settings() before building Settings (see settings_customise_sources).
     _config_file: ClassVar[Path | None] = None
@@ -211,6 +224,20 @@ class Settings(BaseSettings):
             raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(ASSISTANTS)}")
         return value
 
+    @field_validator("assistant_workspaces")
+    @classmethod
+    def _known_assistants_ws(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
+        unknown = set(value) - ASSISTANTS
+        if unknown:
+            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(ASSISTANTS)}")
+        return value
+
+    @model_validator(mode="after")
+    def _chunk_overlap_smaller(self):
+        if self.knowledge_chunk_overlap >= self.knowledge_chunk_size:
+            raise ValueError("knowledge_chunk_overlap must be smaller than knowledge_chunk_size")
+        return self
+
     @field_validator("assistant_styles")
     @classmethod
     def _known_style_targets(cls, value: dict[str, str]) -> dict[str, str]:
@@ -265,6 +292,10 @@ class Settings(BaseSettings):
     @property
     def uploads_dir(self) -> Path:
         return self.data_dir / "uploads"        # unfinished uploads; finished ones go into a workspace
+
+    @property
+    def knowledge_dir(self) -> Path:
+        return self.data_dir / "knowledge"      # the vector store (Chroma) and the embedding model
 
 
 class _DataDirOnly(BaseSettings):
@@ -329,7 +360,7 @@ def ensure_data_dirs(settings: Settings) -> None:
     """Create the data folders, or explain clearly why we cannot."""
     try:
         for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir, settings.backups_dir,
-                       settings.uploads_dir):
+                       settings.uploads_dir, settings.knowledge_dir):
             folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise SettingsError(

@@ -18,7 +18,7 @@ IST = ZoneInfo("Asia/Kolkata")
 # ---- migrations ---------------------------------------------------------------
 
 def test_new_database_is_created_at_the_latest_structure(engine):
-    assert current_revision(engine) == head_revision() == "0005_llm_gateway"
+    assert current_revision(engine) == head_revision() == "0006_knowledge"
 
 
 def test_upgrade_keeps_and_converts_existing_data_then_downgrade_works(settings):
@@ -36,7 +36,7 @@ def test_upgrade_keeps_and_converts_existing_data_then_downgrade_works(settings)
     with engine.connect() as conn:
         rows = dict(conn.execute(text("SELECT id, all_day FROM events")).fetchall())
     assert rows == {"holi": 1, "sync": 0}                           # data converted
-    assert len(list(settings.backups_dir.glob("assistant-*-before-0005_llm_gateway.db"))) == 1
+    assert len(list(settings.backups_dir.glob("assistant-*-before-0006_knowledge.db"))) == 1
 
     migrate(engine, "0001_initial", downgrade=True)                 # going back is possible
     with engine.connect() as conn:

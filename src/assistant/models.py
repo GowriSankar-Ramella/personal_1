@@ -11,7 +11,7 @@ for soft deletes; see docs/M2-design.md):
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Float, ForeignKey, Index, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -279,3 +279,92 @@ class LlmCallRow(Base):
     input_text: Mapped[str] = mapped_column(Text, nullable=False, default="")     # redacted
     output_text: Mapped[str] = mapped_column(Text, nullable=False, default="")    # redacted
     meta: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)        # what the context was made of
+
+
+# ---- knowledge (M6); see migration 0006 and assistant/knowledge/ ------------------
+
+class KbSourceRow(Base):
+    """A folder the user asked to index: (workspace, path inside it)."""
+    __tablename__ = "kb_sources"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace: Mapped[str] = mapped_column(String(40), nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    root: Mapped[str] = mapped_column(Text, nullable=False)        # the workspace folder when it was added
+    exclude: Mapped[list] = mapped_column(JSON, nullable=False, default=list)   # glob patterns, e.g. "old/*"
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    last_indexed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class KbDocumentRow(Base):
+    """One file of an indexed folder, and what became of it.
+
+    status: indexed | needs_ocr (no text layer) | skipped (type/size) | failed | changing
+    """
+    __tablename__ = "kb_documents"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("kb_sources.id", ondelete="CASCADE"), nullable=False,
+                                           index=True)
+    workspace: Mapped[str] = mapped_column(String(40), nullable=False)
+    path: Mapped[str] = mapped_column(Text, nullable=False)           # relative to the workspace
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)     # text/markdown/pdf/docx/csv/xlsx/other
+    title: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    mtime_ns: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    chunking: Mapped[str] = mapped_column(String(40), nullable=False, default="")   # "1000/150": redo if changed
+    fingerprint: Mapped[list] = mapped_column(JSON, nullable=False, default=list)   # for spotting versions
+    version_group: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    indexed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class KbChunkRow(Base):
+    """One passage. Its text is kept here; Chroma keeps only its vector (rebuildable)."""
+    __tablename__ = "kb_chunks"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("kb_documents.id", ondelete="CASCADE"), nullable=False,
+                                             index=True)
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    location: Mapped[str] = mapped_column(Text, nullable=False, default="")   # "page 3", "## Methods", "rows 2-21"
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class KbTableRow(Base):
+    """A table from a spreadsheet or CSV, kept whole for the tables assistant."""
+    __tablename__ = "kb_tables"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    document_id: Mapped[str] = mapped_column(ForeignKey("kb_documents.id", ondelete="CASCADE"), nullable=False,
+                                             index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)                  # sheet name or file name
+    columns: Mapped[list] = mapped_column(JSON, nullable=False)
+    rows: Mapped[list] = mapped_column(JSON, nullable=False)
+    blank_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    notes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # e.g. "column 'Date' holds numbers"
+
+
+class KbConflictRow(Base):
+    """Two documents that disagree (or are versions of one another). Shown, never silently resolved."""
+    __tablename__ = "kb_conflicts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)           # contradiction / versions
+    doc_a: Mapped[str] = mapped_column(String(64), nullable=False)
+    doc_b: Mapped[str] = mapped_column(String(64), nullable=False)
+    topic: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    claim_a: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    claim_b: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")   # open / dismissed
+    detected_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class KbEmbedCacheRow(Base):
+    """Vectors by text, so unchanged or repeated passages are never embedded twice."""
+    __tablename__ = "kb_embed_cache"
+    text_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    embedder: Mapped[str] = mapped_column(String(40), primary_key=True)
+    vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
