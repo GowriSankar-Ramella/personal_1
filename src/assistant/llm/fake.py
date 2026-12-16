@@ -13,7 +13,8 @@ A step can be:
     an exception                the call fails with it
     MidStream("partial", exc)   (streaming) sends "partial" then fails with exc
     a function(messages)        returns any of the above, decided at call time
-When a model's script runs out it answers "(<model id>) ok".
+When a model's script runs out it answers "(<model id>) ok", or asks
+`fake.default(messages)` if that is set (M7: parallel steps call in any order).
 
 Every call is kept in `fake.calls` as (model_id, messages), so tests can see
 exactly what context the model was given.
@@ -59,7 +60,12 @@ class FakeChatModel(BaseChatModel):
     def _next(self, messages):
         self.provider.calls.append((self.model_id, list(messages)))
         steps = self.provider.scripts.get(self.model_id, [])
-        step = steps.pop(0) if steps else f"({self.model_id}) ok"
+        if steps:
+            step = steps.pop(0)
+        elif self.provider.default is not None:
+            step = self.provider.default
+        else:
+            step = f"({self.model_id}) ok"
         if callable(step) and not isinstance(step, BaseMessage):
             step = step(messages)
         return step
@@ -111,6 +117,7 @@ class FakeProvider:
         self.tools_seen: list[list[str]] = []
         self.chunk_delay = chunk_delay
         self.broken: str | None = None        # set to make problem() report a reason
+        self.default = None                   # function(messages) used when a script runs out (M7)
 
     def script(self, model_id: str, *steps) -> "FakeProvider":
         self.scripts.setdefault(model_id, []).extend(steps)
