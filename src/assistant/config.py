@@ -51,21 +51,31 @@ RELOADABLE = {"log_level", "retention_days", "trash_days", "runs_keep_days", "de
               "llm_max_output_tokens", "llm_context_messages", "llm_max_steps", "assistant_models",
               "assistant_styles", "assistant_workspaces", "knowledge_embedder", "knowledge_chunk_size",
               "knowledge_chunk_overlap", "knowledge_top_k", "knowledge_min_relevance",
-              "knowledge_conflict_check", "knowledge_max_file_bytes"}
+              "knowledge_conflict_check", "knowledge_max_file_bytes",
+              "user_name", "user_aliases", "run_max_revisions", "run_min_branch_success", "run_max_steps",
+              "presentation_brand", "presentation_max_slides", "memory_auto_learn", "memory_learn_delay_minutes",
+              "memory_min_confidence", "memory_stale_days", "memory_check_documents"}
 
 # What local scripts can subscribe to (see hooks.py). "*" means everything.
 HOOK_EVENTS = {"task.created", "task.updated", "task.completed", "task.reopened", "task.deleted",
                "task.restored", "event.created", "event.updated", "event.deleted", "event.restored",
-               "reminder.due", "briefing.ready", "event.starting", "upload.stored", "job.dead", "*"}
+               "reminder.due", "briefing.ready", "event.starting", "upload.stored", "job.dead",
+               "commitment.slipping", "*"}
 
 # The kinds of background job (see jobs.py and job_handlers.py).
 JOB_KINDS = {"hook.deliver", "reminder", "daily_briefing", "event_alerts", "retention",
              "import.seed", "upload.check", "conversation.summarize", "knowledge.index",
-             "knowledge.refresh", "knowledge.conflicts", "knowledge.rebuild"}
+             "knowledge.refresh", "knowledge.conflicts", "knowledge.rebuild",
+             "run.execute", "memory.learn", "memory.maintain", "commitments.review"}       # M7
 
 # The assistants (M5). See assistant/agents/.
 ASSISTANTS = {"general", "personal", "calendar", "tasks",
               "docs", "research", "tables"}           # M6: over the user's documents
+
+# M7: multi-step runs (see assistant/runs/). Their model calls are recorded under these
+# names, and assistant_models / assistant_workspaces may name them too.
+RUN_KINDS = {"meeting", "presentation", "email"}
+MODEL_USERS = ASSISTANTS | RUN_KINDS | {"memory"}
 
 # How a model call can fail (see llm/errors.py). Used to choose what is retried
 # on the same model and what moves on to the next model.
@@ -161,6 +171,20 @@ class Settings(BaseSettings):
     knowledge_conflict_check: bool = True                     # ask the model whether sources disagree
     knowledge_max_file_bytes: int = Field(25_000_000, ge=1024)
 
+    # M7: runs and long-term memory
+    user_name: str = ""                               # how the user appears in meeting transcripts
+    user_aliases: list[str] = []                      # other ways ("Om", "me")
+    run_max_revisions: int = Field(2, ge=0, le=5)     # self-check rounds per run
+    run_min_branch_success: float = Field(0.5, ge=0.0, le=1.0)   # parallel steps: share that must succeed
+    run_max_steps: int = Field(60, ge=10, le=500)     # LangGraph steps per run (stops loops)
+    presentation_brand: str = "default"
+    presentation_max_slides: int = Field(12, ge=3, le=40)
+    memory_auto_learn: bool = True                    # learn facts about the user from conversations
+    memory_learn_delay_minutes: int = Field(10, ge=0, le=1440)   # wait for the conversation to go quiet
+    memory_min_confidence: float = Field(0.5, ge=0.0, le=1.0)    # below it: not used in answers
+    memory_stale_days: int = Field(180, ge=1)         # unconfirmed this long (and not said by the user): stale
+    memory_check_documents: bool = True               # compare memories with the user's documents
+
     # Set by load_settings() before building Settings (see settings_customise_sources).
     _config_file: ClassVar[Path | None] = None
 
@@ -219,17 +243,17 @@ class Settings(BaseSettings):
     @field_validator("assistant_models")
     @classmethod
     def _known_assistants(cls, value: dict[str, str]) -> dict[str, str]:
-        unknown = set(value) - ASSISTANTS
+        unknown = set(value) - MODEL_USERS
         if unknown:
-            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(ASSISTANTS)}")
+            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(MODEL_USERS)}")
         return value
 
     @field_validator("assistant_workspaces")
     @classmethod
     def _known_assistants_ws(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
-        unknown = set(value) - ASSISTANTS
+        unknown = set(value) - MODEL_USERS
         if unknown:
-            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(ASSISTANTS)}")
+            raise ValueError(f"unknown assistant(s) {sorted(unknown)}; choose from {sorted(MODEL_USERS)}")
         return value
 
     @model_validator(mode="after")
@@ -297,6 +321,11 @@ class Settings(BaseSettings):
     def knowledge_dir(self) -> Path:
         return self.data_dir / "knowledge"      # the vector store (Chroma) and the embedding model
 
+    @property
+    def flows_dir(self) -> Path:
+        """M7 multi-step runs: checkpoints.sqlite (every step), artifacts/ (presentations), brands/."""
+        return self.data_dir / "flows"
+
 
 class _DataDirOnly(BaseSettings):
     """Reads ONLY data_dir, so we know where config.json is before reading it."""
@@ -360,7 +389,7 @@ def ensure_data_dirs(settings: Settings) -> None:
     """Create the data folders, or explain clearly why we cannot."""
     try:
         for folder in (settings.data_dir, settings.logs_dir, settings.runs_dir, settings.backups_dir,
-                       settings.uploads_dir, settings.knowledge_dir):
+                       settings.uploads_dir, settings.knowledge_dir, settings.flows_dir):
             folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise SettingsError(

@@ -41,7 +41,8 @@ from assistant.observability import obs
 from assistant.recurrence import local_to_utc
 from assistant.repository import DataError, NotFoundError
 
-SCHEDULABLE = {"reminder", "daily_briefing", "event_alerts", "retention", "knowledge.refresh"}
+SCHEDULABLE = {"reminder", "daily_briefing", "event_alerts", "retention", "knowledge.refresh",
+               "commitments.review", "memory.maintain"}
 MAX_LOOKBACK = timedelta(days=60)    # after a very long time off, older runs are not even considered
 MAX_LATE = 20                        # run_late: at most this many missed runs are done late
 SCAN_LIMIT = 50_000
@@ -53,6 +54,10 @@ SYSTEM_SCHEDULES = [
     ("system-housekeeping", "retention", "Daily clean-up (data-keeping rules)", "03:30", "FREQ=DAILY", {}),
     ("system-knowledge-refresh", "knowledge.refresh", "Keep indexed folders in step with the disk", "00:00",
      "FREQ=MINUTELY;INTERVAL=15", {}),
+    ("system-commitments-review", "commitments.review", "Follow up on promises made in meetings", "09:00",
+     "FREQ=DAILY", {}),
+    ("system-memory-maintain", "memory.maintain", "Tidy long-term memory (duplicates, old facts, conflicts)",
+     "04:00", "FREQ=DAILY", {}),
 ]
 
 

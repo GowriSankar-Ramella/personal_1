@@ -188,11 +188,28 @@ class Workflow(Record):
 
 
 class Memory(Record):
-    """Something the assistant remembers about the user (filled in M7)."""
-    SCHEMA_VERSION = 1
+    """Something the assistant remembers about the user (M7: with its evidence).
+
+    status: active      used in answers
+            conflict    disagrees with another memory or a document: used, but marked uncertain
+            stale       not confirmed for memory_stale_days: kept, not used until confirmed
+            expired     was only true until expires_at
+            superseded  replaced by a newer memory (superseded_by)
+    evidence: [{"source": "conversation:<id>/message:<id>" | "user" | "document:<ws>/<path>" ...,
+                "quote": "...", "at": ISO time, "effect": "stated" | "confirmed" | "contradicted" | ...}]
+    """
+    SCHEMA_VERSION = 2
     content: str = Field(min_length=1, max_length=5000)
-    source: str = ""                                  # where it came from
+    source: str = ""                                  # where it came from first
     confidence: float = Field(1.0, ge=0.0, le=1.0)
+    key: str = Field("", max_length=200)              # what it answers, e.g. "home_city": same key, same question
+    kind: str = Field("fact", pattern="^(fact|preference|instruction)$")
+    status: str = Field("active", pattern="^(active|conflict|stale|expired|superseded)$")
+    evidence: list[dict] = []
+    last_confirmed_at: AwareDatetime | None = None
+    expires_at: AwareDatetime | None = None
+    checked_at: AwareDatetime | None = None           # last compared with the user's documents
+    superseded_by: str | None = None
 
 
 # ---- Upgrades between schema versions --------------------------------------
@@ -206,8 +223,17 @@ def _note_v1_to_v2(data: dict) -> dict:
     return data
 
 
+def _memory_v1_to_v2(data: dict) -> dict:
+    # M7 added evidence, status and the rest; an M5 memory was something the user said.
+    data = dict(data)
+    data.setdefault("evidence", [{"source": data.get("source") or "user", "quote": data.get("content", ""),
+                                  "at": data.get("created_at"), "effect": "stated"}])
+    return data
+
+
 UPGRADES: dict[tuple[str, int], Callable[[dict], dict]] = {
     ("Note", 1): _note_v1_to_v2,
+    ("Memory", 1): _memory_v1_to_v2,
 }
 
 

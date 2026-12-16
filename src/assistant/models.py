@@ -118,6 +118,14 @@ class MemoryRow(RecordColumns, Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str] = mapped_column(Text, default="")
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    key: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="fact")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    evidence: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    last_confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    superseded_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class HistoryRow(Base):
@@ -368,3 +376,76 @@ class KbEmbedCacheRow(Base):
     text_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     embedder: Mapped[str] = mapped_column(String(40), primary_key=True)
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+# ---- M7: runs, meetings, commitments, memory housekeeping -----------------------------
+
+class MemoryBlockRow(Base):
+    """Something the user asked never to keep: it is not learned again."""
+    __tablename__ = "memory_blocklist"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    content_norm: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class MemoryProgressRow(Base):
+    __tablename__ = "memory_progress"
+    conversation_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    learned_upto: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class RunRow(Base):
+    """One multi-step run (meeting / presentation / email). Its steps are LangGraph checkpoints."""
+    __tablename__ = "runs"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    input: Mapped[dict] = mapped_column(JSON, nullable=False)
+    input_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    options: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    thread_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    parent_run_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fork_checkpoint_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    head_checkpoint_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    error_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class MeetingRow(Base):
+    __tablename__ = "meetings"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    held_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    topics: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    people: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+
+
+class CommitmentRow(Base):
+    """A promise made in a meeting, followed until it is closed."""
+    __tablename__ = "commitments"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner: Mapped[str] = mapped_column(Text, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    due: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    due_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open", index=True)
+    task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sources: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    changes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_by: Mapped[str] = mapped_column(Text, nullable=False, default="")
