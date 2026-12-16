@@ -97,6 +97,13 @@ def cmd_where(manager) -> int:
 
 
 def cmd_config_set(manager, key: str, value: str) -> int:
+    import json
+    if value.strip()[:1] in ("[", "{"):          # a list or a dictionary, written as JSON
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError as err:
+            raise SettingsError(f"{key}: the value looks like JSON but is not valid ({err.msg}). In PowerShell, "
+                                f"edit config.json instead (`assistant where` shows it).") from None
     save_config_value(manager.current, key, value)
     if key in RELOADABLE:
         print(f"Saved {key}={value}. Running instances pick it up without a restart.")

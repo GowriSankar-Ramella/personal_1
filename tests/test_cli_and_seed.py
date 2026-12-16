@@ -77,3 +77,15 @@ def test_jobs_command_lists_and_retries(isolated, capsys):
     assert "No jobs." in capsys.readouterr().out
     assert main(["jobs", "retry", "999"]) == 2                    # clear message, no traceback
     assert "no job 999" in capsys.readouterr().err
+
+
+def test_config_set_accepts_lists_and_dictionaries_as_json(isolated, capsys):
+    import json as _json
+
+    from assistant.cli import main as cli_main
+    assert cli_main(["config-set", "user_aliases", '["Omar", "OH"]']) == 0
+    assert cli_main(["config-set", "assistant_styles", '{"*": "short answers"}']) == 0
+    saved = _json.loads((isolated / "config.json").read_text(encoding="utf-8"))
+    assert saved["user_aliases"] == ["Omar", "OH"] and saved["assistant_styles"] == {"*": "short answers"}
+    assert cli_main(["config-set", "user_aliases", "[Omar]"]) == 2          # PowerShell 5.1 ate the quotes
+    assert "edit config.json" in capsys.readouterr().err
