@@ -347,6 +347,8 @@ class AppContext:
         """providers: model providers by name; default = the real ones (tests pass fakes)."""
         from assistant import job_handlers  # noqa: F401  (registers the job kinds)
         from assistant.agents.chat import ChatService   # also registers conversation.summarize
+        from assistant.knowledge import indexer  # noqa: F401  (registers the knowledge.* jobs)
+        from assistant.knowledge.store import KnowledgeBase
         from assistant.llm.gateway import Gateway
         from assistant.scheduler import Scheduler
         from assistant.uploads import UploadService
@@ -365,6 +367,7 @@ class AppContext:
         self.uploads = UploadService(self)
         self.gateway = Gateway(engine, lambda: self.settings, providers, feed=self.feed,
                                settings_manager=settings_manager)
+        self.knowledge = KnowledgeBase(engine, lambda: self.settings)
         self.chat = ChatService(self)
 
     @property
@@ -385,6 +388,7 @@ class AppContext:
 
     def stop_background(self) -> None:
         self.worker.stop()
+        self.knowledge.close()          # let go of the vector store's files
 
 
 __all__ = ["AppContext", "Services", "OutsideBoundaryError", "PreconditionRequired", "PreconditionFailed",
