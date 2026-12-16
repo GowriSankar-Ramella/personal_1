@@ -1,0 +1,16 @@
+[
+  {"id": "who-atlas", "question": "Who worked with Ana Costa on Project Atlas?",
+   "relevant": ["collaborations.docx"], "answerable": true},
+  {"id": "sites", "question": "How many sites were measured in the heat island study?",
+   "relevant": ["heat-islands"], "answerable": true},
+  {"id": "trees", "question": "What was the strongest predictor of cooler nights?",
+   "relevant": ["heat-islands"], "answerable": true},
+  {"id": "beacon-join", "question": "When did Ravi Menon join Project Beacon?",
+   "relevant": ["collaborations.docx", "meeting-2024-03"], "answerable": true},
+  {"id": "hours", "question": "How many hours did Ravi Menon log on Beacon?",
+   "relevant": ["hours.xlsx"], "answerable": true},
+  {"id": "passport", "question": "What is the expiry date of my passport?",
+   "relevant": [], "answerable": false},
+  {"id": "volcano", "question": "Which volcano erupted in Iceland in 1783?",
+   "relevant": [], "answerable": false}
+]

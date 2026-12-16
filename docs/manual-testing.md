@@ -286,6 +286,44 @@ assistant eval             # 6 checks against the real model: pass rate and cost
 
 ---
 
+## 9b. M6: your documents
+
+**Set up a workspace.** Pick a folder with a few documents (pdf, docx, md, txt, csv, xlsx), for example `C:\Users\you\Documents\research`. Add it to `config.json` in the data folder (`assistant where` shows the path), and say which assistants may read it:
+
+```json
+{"workspaces": {"research": "C:/Users/you/Documents/research"},
+ "assistant_workspaces": {"docs": ["research"], "research": ["research"], "tables": ["research"]}}
+```
+
+> Use the command line while the server is **stopped**, or the API while it is **running**, not both at once. Chroma's local store is meant for one process at a time.
+
+**Command line** (server stopped):
+
+```powershell
+assistant knowledge setup-model                 # optional, once: local MiniLM model (about 80 MB)
+assistant knowledge add research --exclude "private/*"
+assistant knowledge status                      # documents, what could not be read (e.g. scanned PDFs), conflicts
+assistant knowledge search who worked on the project --explain
+assistant chat docs "Summarise what my documents say about X"      # real model call; answer ends with Sources:
+assistant chat tables "Which person logged the most hours?"
+assistant knowledge check
+assistant knowledge eval --questions docs\retrieval-questions.example.json   # replace with your own questions
+```
+
+**API** (server running, terminal 2):
+
+```powershell
+$src = Invoke-RestMethod "$base/api/v2/knowledge/sources" -Method Post -Headers $h -ContentType "application/json" -Body '{"workspace":"research"}'
+Invoke-RestMethod "$base/api/v2/jobs/$($src.job.id)" -Headers $h            # done after a moment
+Invoke-RestMethod "$base/api/v2/knowledge/status" -Headers $h
+(Invoke-RestMethod "$base/api/v2/knowledge/search" -Method Post -Headers $h -ContentType "application/json" -Body '{"query":"who worked with whom"}').hits | Format-Table path,location,score
+Ask docs "What do my documents say about ...?"
+```
+
+**Things to try:** rename a file, edit one and delete one, then `assistant knowledge index`. The result shows `moved`, `indexed` and `removed`. Ask about something that isn't in the documents: the answer says so. Add a folder outside the workspace: refused.
+
+---
+
 ## 10. Demos without a server
 
 Each demo uses its own throw-away data folder and fake data. M5's demo uses fake models (no key, no cost).
@@ -296,6 +334,7 @@ python scripts/demo_m2.py
 python scripts/demo_m3.py
 python scripts/demo_m4.py
 python scripts/demo_m5.py
+python scripts/demo_m6.py
 ```
 
 ## 11. Stopping

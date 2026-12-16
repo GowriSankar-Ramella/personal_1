@@ -65,6 +65,13 @@ The only exception is `data_dir`. It cannot be set in `config.json`, because tha
 | `llm_context_messages` | `20` | **yes** (older messages are summarised) |
 | `llm_max_steps` | `8` | **yes** (model ↔ tool rounds per answer) |
 | `assistant_styles` | none | **yes** (for example `{"*": "short answers", "calendar": "24h times"}`) |
+| `assistant_workspaces` | none (all workspaces) | **yes** (for example `{"docs": ["research"]}`: which workspaces each assistant may read) |
+| `knowledge_embedder` | `auto` | **yes** (`minilm` once downloaded, else `hash`; then run `knowledge rebuild`) |
+| `knowledge_chunk_size`, `knowledge_chunk_overlap` | `1000`, `150` | **yes** (the next index run re-splits every document) |
+| `knowledge_top_k` | `6` | **yes** (passages per search) |
+| `knowledge_min_relevance` | `0.35` | **yes** (below it: "the documents don't say") |
+| `knowledge_conflict_check` | `true` | **yes** |
+| `knowledge_max_file_bytes` | `25000000` | **yes** (bigger files are skipped, with the reason) |
 
 Environment variable names are the setting name in capitals with a `DA_` prefix, for example `DA_RETENTION_DAYS`.
 
@@ -172,6 +179,23 @@ Put your key in `.env` as `DA_ANTHROPIC_API_KEY=...`. Without it, everything exc
   - `GET /api/v2/llm/calls?conversation_id=...&full=true` lists every attempt: its input and output (redacted), tokens, cost, and why that model was used.
 - **Did a prompt change help?** `assistant eval` runs `src/assistant/agents/eval_cases.json` against your configured model in a scratch database. These are real calls that cost a little, and the cost is recorded. It appends the pass rate, cost and prompt versions to `<data folder>/evals.jsonl`.
 
+## Your documents (M6)
+
+The assistants can answer from your own files, with sources, inside the workspaces you allowed.
+
+- **Once, optionally:** `assistant knowledge setup-model` downloads the local MiniLM embedding model (about 80 MB). Without it a simpler built-in embedder is used. Your documents are never sent anywhere to be embedded.
+- **Index a folder** (it must be inside a workspace; see `workspaces` above):
+  - `assistant knowledge add research [subfolder] --exclude "misc/*"` adds the folder and indexes it now.
+  - `POST /api/v2/knowledge/sources {"workspace": "research", "path": "", "exclude": []}` returns 202 with the job. The running server re-checks every folder every 15 minutes and only processes what changed.
+  - `assistant knowledge index` checks for changes right away.
+- **What is in the index:** `assistant knowledge status` (or `GET /api/v2/knowledge/status`) shows the documents by status, files that could not be read (for example a scanned PDF: `needs_ocr`), passages versus vectors, open conflicts and running jobs.
+- **Search, and why:** `assistant knowledge search who worked with Ana --explain` shows each passage with its keyword rank, meaning rank, word coverage and score. The API equivalent is `POST /api/v2/knowledge/search`.
+- **Ask:** `assistant chat docs "..."`, `assistant chat research "..."` or `assistant chat tables "..."`. Answers cite passages as `[S1]` and end with a "Sources:" list. The meta shows `sources`, `grounded`, `invalid_citations` and `not_in_documents`.
+- **Which assistant may read what:** `assistant_workspaces` in `config.json`, for example `{"docs": ["research"], "research": ["research"]}`.
+- **Disagreements:** `assistant knowledge conflicts` lists them. `--scan` asks the model to compare similar passages (this costs a little), and `--dismiss ID` hides one.
+- **A damaged index:** `assistant knowledge check`, then `repair`. For a full start-over, use `rebuild` (vectors only) or `rebuild --from-files` (re-reads everything).
+- **Better or worse than last month?** Write your questions to `<data folder>/knowledge/questions.json`, in the format of `docs/retrieval-questions.example.json`, then run `assistant knowledge eval`. It prints the score and the change since the last run. Use `assistant knowledge eval --history` to see every run.
+
 ## Tests and demo
 
 ```powershell
@@ -181,6 +205,7 @@ python scripts/demo_m2.py       # M2: import, search, history/restore, merge/con
 python scripts/demo_m3.py       # M3: token, retries, boundary, stale tab, hooks, repeats + clock change, v1/v2, rate limit
 python scripts/demo_m4.py       # M4: stop a stream, resumed + rejected uploads, a weekend away (late/merged/dropped), failing job, feed
 python scripts/demo_m5.py       # M5: Diego - ambiguity, shared memory, failing provider + fallback, offline, restart, checked model change, cost
+python scripts/demo_m6.py       # M6: Hannah - index, versions + conflicts, not-answered, sources, tables, crash + resume, repair, eval
 ```
 
 Tests that need the real seed data run only when `seed_dir` exists. Everywhere else, the small made-up copies in `tests/fixtures/mini-seed/` are used.
@@ -189,4 +214,4 @@ Tests that need the real seed data run only when `seed_dir` exists. Everywhere e
 
 `docs/`: a plan and a design note per milestone, plus `gap-log.md`.
 
-**Trying it by hand:** [docs/manual-testing.md](docs/manual-testing.md) has every command, from installing and adding your key to starting the server and checking each milestone (M1–M5).
+**Trying it by hand:** [docs/manual-testing.md](docs/manual-testing.md) has every command, from installing and adding your key to starting the server and checking each milestone (M1–M6).
