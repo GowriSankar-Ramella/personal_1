@@ -188,3 +188,5 @@ Tests that need the real seed data run only when `seed_dir` exists. Everywhere e
 ## Project documents
 
 `docs/`: a plan and a design note per milestone, plus `gap-log.md`.
+
+**Trying it by hand:** [docs/manual-testing.md](docs/manual-testing.md) has every command, from installing and adding your key to starting the server and checking each milestone (M1–M5).
