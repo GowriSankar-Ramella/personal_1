@@ -59,7 +59,7 @@ assistant config-set log_level INFO
 
 ```powershell
 assistant db upgrade     # creates/updates the database (a backup is made first)
-assistant db status      # shows the latest revision: 0005_llm_gateway
+assistant db status      # shows the latest revision: 0007_runs_and_memory
 assistant seed-import    # "Imported: ..."; a few "skipped" rows are expected (bad data in the seed)
 assistant search report  # hits in tasks, notes and messages
 assistant retention      # the data-keeping rules, and what would be removed now
@@ -330,8 +330,11 @@ Ask docs "What do my documents say about ...?"
 
 ```powershell
 assistant config-set user_name "Omar Haddad"
-assistant config-set user_aliases '["Omar"]'
+assistant where                          # the line "config file : C:\...\config.json"
+notepad C:\...\config.json               # that path
 ```
+
+In `config.json`, add `"user_aliases": ["Omar"]`. Lists and dictionaries are easiest to edit there: Windows PowerShell 5.1 removes the inner quotes from `'["Omar"]'` before `config-set` sees them.
 
 **A meeting.** Save a transcript as `notes.txt` with lines like `Lena: I'll send the budget by Friday.` (a time like `[09:01]` in front is fine).
 
