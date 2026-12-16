@@ -32,6 +32,8 @@ class ToolBox:
         self.actor = f"agent:{assistant}"
         self.conversation_id = conversation_id
         self.actions: list[dict] = []          # what was changed, for the answer's meta
+        self.sources: list[dict] = []          # M6: passages shown to the model, labelled S1, S2, ...
+        self.searches: list[dict] = []         # M6: each document search and whether it found an answer
 
     # ---- helpers ----------------------------------------------------------------
 
@@ -220,6 +222,123 @@ class ToolBox:
         self._did("occurrence.moved", event_id=event_id, title=event.title)
         return f"Moved one occurrence of {event.title} to {new_start}.{self._clash_text(clashes)}"
 
+    # ---- documents (M6: docs, research, tables) ------------------------------------
+    # Every passage shown to the model gets a label [S1], [S2] ... The answer must cite
+    # them; chat.py checks the citations against this list and adds the Sources footer.
+
+    def _retriever(self):
+        from assistant.knowledge.retrieval import Retriever
+        return Retriever(self.ctx.knowledge, self.ctx.queue)
+
+    def _label(self, kind: str, **source) -> str:
+        key = source.get("chunk_id") or source.get("key")
+        for existing in self.sources:
+            if key and (existing.get("chunk_id") or existing.get("key")) == key:
+                return existing["label"]
+        label = f"S{len(self.sources) + 1}"
+        self.sources.append({"label": label, "kind": kind, **source})
+        return label
+
+    def _passages(self, result, limit_chars: int = 1500) -> str:
+        if not result.answerable:
+            self.searches.append({"query": result.query, "answerable": False})
+            return ("NOT IN THE DOCUMENTS: " + result.reason + ". Tell the user plainly that their documents "
+                    "don't answer this (you may say what they DO cover). Do not answer from general knowledge "
+                    "as if it came from their documents.")
+        self.searches.append({"query": result.query, "answerable": True})
+        blocks = []
+        for h in result.hits:
+            label = self._label("passage", chunk_id=h.chunk_id, document_id=h.document_id, workspace=h.workspace,
+                                path=h.path, location=h.location, stale=h.stale)
+            head = f"[{label}] {h.path}" + (f", {h.location}" if h.location else "")
+            if h.version_group:
+                head += " (one of several versions of this document)"
+            if h.stale:
+                head += " [WARNING: the file changed after it was indexed; this text may be out of date]"
+            lines = [head, h.text[:limit_chars]]
+            for c in h.conflicts:
+                lines.append(f"DISAGREEMENT with {c['other_path']} about '{c['topic']}': this says "
+                             f"\"{c['this_says'][:300]}\", that says \"{c['other_says'][:300]}\". "
+                             "Show the user both; do not pick one silently.")
+            blocks.append("\n".join(lines))
+        return "\n\n".join(blocks)
+
+    def search_documents(self, question: str) -> str:
+        return self._passages(self._retriever().search(question, assistant=self.assistant))
+
+    def _visible_documents(self):
+        from assistant.knowledge.retrieval import Retriever
+        kb = self.ctx.knowledge
+        sources = Retriever(kb).allowed_sources(self.assistant)
+        docs = [d for d in kb.documents() if d.source_id in sources]
+        boundary = kb.boundary()
+        visible = []
+        for d in docs:
+            try:
+                boundary.resolve(d.workspace, d.path)
+            except Exception:
+                continue
+            visible.append(d)
+        return visible
+
+    def list_documents(self, folder: str = "") -> str:
+        docs = [d for d in self._visible_documents() if d.path.startswith(folder.strip("/"))]
+        items = [{"path": d.path, "title": d.title, "kind": d.kind, "status": d.status,
+                  "passages": d.chunks, "versions_of_same_document": bool(d.version_group),
+                  **({"note": d.detail} if d.detail else {})} for d in docs[:100]]
+        return json.dumps(items, ensure_ascii=False) if items else "No indexed documents are available."
+
+    def search_in_document(self, document: str, question: str) -> str:
+        docs = self._visible_documents()
+        found = [d for d in docs if d.path == document or d.id == document] or \
+                [d for d in docs if document.lower() in d.path.lower()]
+        if not found:
+            return f"No available document matches '{document}'. Use list_documents to see the paths."
+        if len(found) > 1:
+            return json.dumps({"ambiguous": True, "message": f"'{document}' matches several documents; pick one",
+                               "options": [d.path for d in found[:MAX_LISTED]]}, ensure_ascii=False)
+        return self._passages(self._retriever().search(question, assistant=self.assistant,
+                                                       document_id=found[0].id))
+
+    def read_passage(self, label: str) -> str:
+        from sqlalchemy import select
+        from sqlalchemy.orm import Session
+        from assistant.models import KbChunkRow
+        source = next((x for x in self.sources if x["label"] == label.strip("[] ")), None)
+        if source is None or source["kind"] != "passage":
+            return f"No passage labelled {label} was shown in this conversation turn."
+        if source["document_id"] not in {d.id for d in self._visible_documents()}:
+            return "That document is no longer available."
+        with Session(self.ctx.knowledge.engine) as session:
+            rows = list(session.scalars(select(KbChunkRow).where(KbChunkRow.document_id == source["document_id"])
+                                        .order_by(KbChunkRow.ordinal)))
+        at = next((n for n, r in enumerate(rows) if r.id == source["chunk_id"]), None)
+        if at is None:
+            return "That passage is no longer in the index (the file was re-indexed); search again."
+        parts = []
+        for r in rows[max(0, at - 1): at + 2]:
+            lab = self._label("passage", chunk_id=r.id, document_id=r.document_id, workspace=source["workspace"],
+                              path=source["path"], location=r.location, stale=source.get("stale", False))
+            parts.append(f"[{lab}] {source['path']}, {r.location}\n{r.text}")
+        return "\n\n".join(parts)
+
+    def list_tables(self) -> str:
+        from assistant.knowledge import tables
+        items = tables.list_tables(self.ctx.knowledge, self.assistant)
+        return json.dumps(items, ensure_ascii=False) if items else "No tables (spreadsheets/CSV) are available."
+
+    def describe_table(self, table_id: str) -> str:
+        from assistant.knowledge import tables
+        return json.dumps(tables.describe(self.ctx.knowledge, table_id, self.assistant), ensure_ascii=False,
+                          default=str)
+
+    def query_table(self, table_id: str, sql: str) -> str:
+        from assistant.knowledge import tables
+        result = tables.query(self.ctx.knowledge, table_id, sql, self.assistant)
+        label = self._label("table", key=f"{table_id}:{sql}", path=result["path"], location=f"query: {sql}",
+                            table_id=table_id)
+        return json.dumps({"label": label, **result}, ensure_ascii=False, default=str)
+
     # ---- which assistant gets which tools ---------------------------------------
 
     def for_assistant(self) -> list[StructuredTool]:
@@ -246,4 +365,22 @@ class ToolBox:
                       t(self.move_event, "Move a one-off event. event: its id, or its title."),
                       t(self.move_occurrence, "Move ONE occurrence of a repeating event. original_start: from "
                                               "list_events.")]
+        search_docs = t(self.search_documents, "Search the user's indexed documents. Returns passages labelled "
+                                               "[S1], [S2]... to cite, or says the documents don't cover it.")
+        if self.assistant == "docs":
+            tools += [search_docs]
+        if self.assistant == "research":
+            tools += [search_docs,
+                      t(self.list_documents, "List the available documents (path, kind, status). folder: "
+                                             "optional path prefix."),
+                      t(self.search_in_document, "Search inside ONE document. document: its path (or part of it)."),
+                      t(self.read_passage, "Read a passage you were shown (by label, e.g. S2) with the passages "
+                                           "around it.")]
+        if self.assistant == "tables":
+            tools += [t(self.list_tables, "List the tables from spreadsheets and CSV files."),
+                      t(self.describe_table, "Columns (with sql_name and type), sample values, blank rows and "
+                                             "warnings of one table. Call before query_table."),
+                      t(self.query_table, "Run ONE read-only SQL SELECT on a table, which is called t. Use the "
+                                          "sql_name of each column. Returns rows and a label to cite."),
+                      search_docs]
         return tools

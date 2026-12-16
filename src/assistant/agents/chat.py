@@ -17,8 +17,14 @@ One turn:
      what was changed, the prompt version, what the context contained;
   5. if older messages no longer fit, a background job (conversation.summarize)
      folds them into the conversation's summary.
+
+M6, answers from documents: the tools label every passage they show [S1], [S2] ...
+After the answer, its citations are checked against those labels (made-up labels are
+reported in meta "invalid_citations"), and a "Sources:" list of the passages it
+actually cited is added by the code, not by the model, so it is always accurate.
 """
 import logging
+import re
 import threading
 from datetime import timedelta
 
@@ -38,6 +44,7 @@ from assistant.models import MessageRow
 from assistant.repository import DataError, NotFoundError
 
 log = logging.getLogger("assistant.chat")
+_CITATION = re.compile(r"\[S(\d+)\]")
 
 
 def build_graph(model, tools: list):
@@ -151,12 +158,34 @@ class ChatService:
         return Turn(conversation, messages, build_graph(chat_model, tools), toolbox, trace, context, version,
                     assistant, s.llm_max_steps)
 
+    @staticmethod
+    def ground(toolbox: ToolBox, text: str) -> tuple[str, dict]:
+        """Check the answer's [S#] citations against the passages the tools really showed,
+        and add the Sources footer. Returns (text with footer, meta to add)."""
+        if not toolbox.sources and not toolbox.searches:
+            return text, {}
+        shown = {src["label"]: src for src in toolbox.sources}
+        used = list(dict.fromkeys(f"S{n}" for n in _CITATION.findall(text)))
+        cited = [shown[label] for label in used if label in shown]
+        public = [{k: src.get(k) for k in ("label", "kind", "workspace", "path", "location", "stale")
+                   if src.get(k) is not None} for src in cited]
+        meta = {"sources": public, "grounded": bool(cited),
+                "invalid_citations": [label for label in used if label not in shown],
+                "not_in_documents": bool(toolbox.searches) and not any(x["answerable"] for x in toolbox.searches)}
+        if cited:
+            text = text.rstrip() + "\n\nSources:\n" + "\n".join(
+                f"[{src['label']}] {src['path']}" + (f", {src['location']}" if src.get("location") else "")
+                + (" (the file changed since it was indexed)" if src.get("stale") else "") for src in cited)
+        return text, meta
+
     def _finish(self, turn: Turn, text: str, stopped: bool = False, note: str = "") -> dict:
         models = list(dict.fromkeys(r.model for r in turn.trace))
+        text, grounding = self.ground(turn.toolbox, text)
         meta = {"assistant": turn.assistant, "model": models[-1] if models else None, "models": models,
                 "reason": turn.trace[-1].reason if turn.trace else "",
                 "cost_usd": round(sum(r.cost_usd for r in turn.trace), 8),
-                "actions": turn.toolbox.actions, "prompt_version": turn.prompt_version, "context": turn.context}
+                "actions": turn.toolbox.actions, "prompt_version": turn.prompt_version, "context": turn.context,
+                **grounding}
         if stopped:
             meta["stopped"] = True
         if note:
@@ -207,8 +236,12 @@ class ChatService:
                         shown.append(piece)
                         yield piece
             finished = True
-            result = self._finish(turn, "".join(shown).strip())
-            yield ("done", {k: result[k] for k in ("message_id", "model", "reason", "cost_usd", "actions")})
+            answer = "".join(shown).strip()
+            result = self._finish(turn, answer)
+            if result["reply"].startswith(answer) and len(result["reply"]) > len(answer):
+                yield result["reply"][len(answer):]           # the Sources footer
+            yield ("done", {k: result[k] for k in ("message_id", "model", "reason", "cost_usd", "actions")}
+                   | {k: result[k] for k in ("sources", "grounded") if k in result})
         except GraphRecursionError:
             finished = True
             result = self._finish(turn, "".join(shown).strip(), note="step limit reached")

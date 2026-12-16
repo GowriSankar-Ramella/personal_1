@@ -134,7 +134,7 @@ def test_the_assistants_say_which_model_they_use_and_why(api):
     client, _ = api
     assert client.put("/api/v2/assistants/tasks/model", headers=AUTH, json={"model": "fake-small"}).status_code == 200
     listed = {a["name"]: a for a in client.get("/api/v2/assistants", headers=AUTH).json()}
-    assert set(listed) == {"general", "personal", "calendar", "tasks"}
+    assert set(listed) == {"general", "personal", "calendar", "tasks", "docs", "research", "tables"}
     assert listed["tasks"]["model"] == {"model": "fake-small", "reason": "set for the tasks assistant"}
     assert listed["general"]["model"]["reason"] == "the default model"
     assert client.put("/api/v2/assistants/tasks/model", headers=AUTH, json={"model": None}).json()[
