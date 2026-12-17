@@ -13,9 +13,10 @@ Who can reach it:
   - The docs page's files are served from this machine (no CDN), keeping the
     "only LLM calls leave the machine" promise.
 """
+import importlib.util
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-import swagger_ui_bundle
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -84,7 +85,7 @@ def create_app(settings_manager=None, engine=None, background: bool = True, prov
     def health() -> dict:
         return {"status": "ok", "api_versions": {"v1": "deprecated", "v2": "current"}}
 
-    app.mount("/static/swagger", StaticFiles(directory=swagger_ui_bundle.swagger_ui_path), name="swagger")
+    app.mount("/static/swagger", StaticFiles(directory=swagger_ui_files()), name="swagger")
 
     @app.get("/docs", include_in_schema=False)
     def docs():
@@ -93,3 +94,13 @@ def create_app(settings_manager=None, engine=None, background: bool = True, prov
                                    swagger_css_url="/static/swagger/swagger-ui.css",
                                    swagger_favicon_url="data:,")
     return app
+
+
+def swagger_ui_files() -> Path:
+    """The Swagger UI 5 files shipped in the swagger-ui-py package (found without importing it,
+    as its own code is for other web frameworks). Swagger UI 5 is needed: FastAPI describes the
+    API in OpenAPI 3.1, which Swagger UI 4 cannot show ("Unable to render this definition")."""
+    spec = importlib.util.find_spec("swagger_ui")
+    if spec is None or not spec.submodule_search_locations:
+        raise RuntimeError("the swagger-ui-py package is missing: pip install -r requirements.txt")
+    return Path(spec.submodule_search_locations[0]) / "static"

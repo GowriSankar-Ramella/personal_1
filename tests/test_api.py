@@ -71,7 +71,11 @@ def test_docs_page_works_offline(client):
     html = client.get("/docs").text
     assert "/static/swagger/swagger-ui-bundle.js" in html and "cdn." not in html
     assert client.get("/static/swagger/swagger-ui-bundle.js").status_code == 200
-    assert "/api/v2/tasks" in client.get("/openapi.json").json()["paths"]
+    spec = client.get("/openapi.json").json()
+    assert "/api/v2/tasks" in spec["paths"]
+    # FastAPI writes OpenAPI 3.1; only Swagger UI 5+ can show it (4.x says "Unable to render this definition")
+    assert spec["openapi"].startswith("3.1")
+    assert "isOAS31" in client.get("/static/swagger/swagger-ui-bundle.js").text
 
 
 # ---- tasks: stale copies and retries ----------------------------------------------
