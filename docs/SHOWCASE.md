@@ -272,7 +272,7 @@ assistant memory list | overview | why ID | add TEXT --key KEY | correct ID "tex
 assistant memory forget ID --never-keep ; assistant memory maintain
 ```
 
-Everything is also in `README.md`, and `docs/manual-testing.md` walks through it step by step.
+Everything is also in `README.md`; `docs/TERMINAL-CHEATSHEET.md` has terminal-only manual tests with expected output, and `docs/manual-testing.md` walks through the API step by step.
 
 ---
 
