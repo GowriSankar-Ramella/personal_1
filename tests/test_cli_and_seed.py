@@ -89,3 +89,16 @@ def test_config_set_accepts_lists_and_dictionaries_as_json(isolated, capsys):
     assert saved["user_aliases"] == ["Omar", "OH"] and saved["assistant_styles"] == {"*": "short answers"}
     assert cli_main(["config-set", "user_aliases", "[Omar]"]) == 2          # PowerShell 5.1 ate the quotes
     assert "edit config.json" in capsys.readouterr().err
+
+
+def test_a_folder_outside_the_workspace_is_refused_without_a_traceback(isolated, tmp_path, capsys):
+    import json as _json
+
+    from assistant.cli import main as cli_main
+    work = tmp_path / "work"
+    work.mkdir()
+    isolated.mkdir(parents=True, exist_ok=True)
+    (isolated / "config.json").write_text(_json.dumps({"workspaces": {"work": str(work)}}), encoding="utf-8")
+    assert cli_main(["knowledge", "add", "work", "../"]) == 2
+    err = capsys.readouterr().err
+    assert "path not available" in err and "Traceback" not in err

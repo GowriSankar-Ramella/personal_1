@@ -38,6 +38,7 @@ import sys
 from pydantic import SecretStr
 
 from assistant import db, retention
+from assistant.boundary import OutsideBoundaryError
 from assistant.config import (ASSISTANTS, RELOADABLE, SettingsError, ensure_data_dirs, init_settings,
                               require_api_key, save_config_value)
 from assistant.logging_setup import set_log_level, setup_logging
@@ -510,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.command in ("run", "runs", "commitments", "memory"):
                 return cli_runs.dispatch(_context(manager), args)
             return cmd_seed_import(manager)
-    except (SettingsError, DataError, FileNotFoundError, ValueError) as err:
+    except (SettingsError, DataError, FileNotFoundError, ValueError, OutsideBoundaryError) as err:
         print(err, file=sys.stderr)  # a clear message, no traceback
         return 2
 
