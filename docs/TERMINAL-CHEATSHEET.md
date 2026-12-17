@@ -21,12 +21,10 @@ Remove-Item -Recurse -Force C:\da-showcase -ErrorAction SilentlyContinue   # sta
 assistant where
 ```
 
-**Prepare a small document folder and a transcript** (or copy real seed files into `C:\da-showcase-files\work`):
+**Prepare an empty document folder and a transcript.** The documents for M6 are created in section 6. Don't copy seed files into this folder: the seed's `.json` files are not documents (the M6 index reads txt, md, pdf, docx, csv and xlsx), and its records are loaded by `seed-import` instead.
 
 ```powershell
 mkdir C:\da-showcase-files\work -Force | Out-Null
-Set-Content C:\da-showcase-files\work\beacon.md "# Project Beacon`n`nThe Beacon budget is 40,000 EUR. Ana Costa leads the interim report."
-Set-Content C:\da-showcase-files\work\hours.csv "name,hours`nAna,12`nRaj,30"
 @"
 [09:00] Omar Haddad: Budget first, then the launch.
 [09:01] Lena Fischer: I'll send the revised budget to finance by Friday.
@@ -160,38 +158,142 @@ assistant model use no-such-model        # "not in the model catalog"
 
 ## 6. M6: your documents
 
+Everything here uses four small documents you create now, so the results are the same every time. Keep the text plain ASCII (no `€` or long dashes), because Windows PowerShell 5.1 saves files in the old Windows encoding. Run the `knowledge` commands while the server is **stopped**.
+
+**Step 1: create the documents.** Two of them are versions of the same paper that disagree on one number.
+
 ```powershell
-assistant knowledge add work             # job #1 knowledge.index: done   files 2, indexed 2
-assistant knowledge status
+$w = "C:\da-showcase-files\work"
+@"
+# Project Beacon - interim report
+
+The Beacon budget is 40,000 EUR.
+Ana Costa leads the interim report. The deadline is 15 March.
+"@ | Set-Content "$w\beacon.md"
+@"
+Team notes
+
+Raj Mehta handles the vendor contract.
+The launch is planned for April.
+"@ | Set-Content "$w\team-notes.txt"
+@"
+# Pilot study
+
+In the pilot we enrolled 120 participants across three sites in Pune.
+The survey ran for six weeks and most people answered every question.
+Results will be shared with the steering group in May.
+"@ | Set-Content "$w\pilot-v1.md"
+(Get-Content "$w\pilot-v1.md") -replace "120 participants", "132 participants" | Set-Content "$w\pilot-v2.md"
+```
+
+**Step 2: index the folder.**
+
+```powershell
+assistant knowledge add work
 assistant knowledge documents
-assistant knowledge search budget --explain
-assistant knowledge add work ../         # path not available  (outside the boundary: refused)
-assistant knowledge check                # Healthy.
-assistant chat docs "What is the Beacon budget?"            # [Claude] answer ends with "Sources: [S1] beacon.md"
-assistant chat docs "What is the Beacon office address?"    # [Claude] "the documents don't say"
-assistant chat tables "Who logged the most hours?"          # [Claude] read-only SQL on hours.csv
 ```
 
-**You'll see** for `search --explain`:
+You'll see:
 
 ```
-Answerable: best passage scores 0.63 (needed 0.35)
-#1 0.629  work/beacon.md  # Project Beacon
-    - keyword search #1
-    - meaning search #1 (similarity 0.18)
-    - has 1/1 of your words: budget
-    - score = 0.45x0.18 + 0.30x1.00 + 0.25x1.00 = 0.629
+job #1 knowledge.index: done
+  files 4, indexed 4, in_version_groups 2, new_conflicts 1
+indexed    markdown     1  work/beacon.md
+indexed    markdown     1  work/pilot-v1.md  (versions: 069e4ee5)
+indexed    markdown     1  work/pilot-v2.md  (versions: 069e4ee5)
+indexed    text         1  work/team-notes.txt
 ```
 
-**Then edit and delete a file, and re-index:** only what changed is processed.
+**Say:** "The documents were indexed on this machine: no embedding service. It noticed that the two pilot files are versions of one paper."
+
+**Step 3: search, and why each result ranked there.**
 
 ```powershell
-Add-Content C:\da-showcase-files\work\beacon.md "The deadline moved to March."
-Remove-Item C:\da-showcase-files\work\hours.csv
-assistant knowledge index                # indexed 1, removed 1 (unchanged files are not re-read)
+assistant knowledge search budget --explain
+assistant knowledge search who handles the vendor contract
+assistant knowledge search office address
 ```
 
-**Proves:** documents stay on this machine (local embeddings), answers cite sources, "not in the documents" is said honestly, and the boundary is enforced.
+You'll see:
+
+```
+Answerable: best passage scores 0.62 (needed 0.35)
+#1 0.615  work/beacon.md  # Project Beacon - interim report
+    - keyword search #1
+    - meaning search #1 (similarity 0.15)
+    - has 1/1 of your words: budget
+    - score = 0.45x0.15 + 0.30x1.00 + 0.25x1.00 = 0.615
+
+Answerable: best passage scores 0.78 (needed 0.35)
+#1 0.785  work/team-notes.txt
+    Team notes Raj Mehta handles the vendor contract. ...
+
+NOT answerable: ... the documents don't seem to cover this
+```
+
+**Say:** "Keyword and meaning search together, with the score explained. If the documents don't answer, it says so instead of guessing."
+
+**Step 4: disagreements are shown, not hidden.**
+
+```powershell
+assistant knowledge conflicts
+```
+
+You'll see:
+
+```
+#1 [numbers_differ] In the pilot we enrolled # participants across three sites in Pune.
+    pilot-v1.md: In the pilot we enrolled 120 participants across three sites in Pune.
+    pilot-v2.md: In the pilot we enrolled 132 participants across three sites in Pune.
+```
+
+**Step 5: the boundary.**
+
+```powershell
+assistant knowledge add work ../        # path not available
+```
+
+**Step 6: follow the files on disk.** Edit one file, delete one, rename one, then re-index:
+
+```powershell
+Add-Content "$w\beacon.md" "The deadline moved to 30 March."
+Remove-Item "$w\team-notes.txt"
+Rename-Item "$w\pilot-v1.md" "pilot-old.md"
+assistant knowledge index
+assistant knowledge search deadline
+```
+
+You'll see:
+
+```
+files 3, unchanged 1, indexed 1, moved 1, removed 1, in_version_groups 2
+#1 0.666  work/beacon.md  ... The deadline is 15 March. The deadline moved to 30 March.
+```
+
+**Say:** "Only what changed was processed: the rename was recognised by its content, so nothing was re-read."
+
+**Step 7: health of the index.**
+
+```powershell
+assistant knowledge status              # documents, passages = vectors ("in step"), conflicts
+assistant knowledge check               # Healthy.
+```
+
+**Step 8: ask about the documents** [Claude]:
+
+```powershell
+assistant chat docs "What is the Beacon budget and who leads the report?"   # ends with "Sources: [S1] work/beacon.md"
+assistant chat docs "How many people were in the pilot?"                    # mentions that the two versions disagree
+assistant chat docs "What is the office address?"                           # says the documents don't cover it
+```
+
+**To start M6 again**, remove the folder from the index and delete the files:
+
+```powershell
+assistant knowledge status              # copy the folder id
+assistant knowledge remove FOLDER_ID
+Remove-Item "$w\*"
+```
 
 ---
 
