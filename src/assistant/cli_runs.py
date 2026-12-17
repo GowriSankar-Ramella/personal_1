@@ -58,7 +58,7 @@ def add_parsers(sub) -> None:
 
 def _read(source: str) -> str:
     import sys
-    return sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+    return sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8-sig")
 
 
 def _execute(ctx, run_id: str) -> dict:
@@ -101,7 +101,7 @@ def cmd_run(ctx, args) -> int:
         data = {"message": _read(args.source), "instructions": args.say, "tone": args.tone}
     else:
         data = {"topic": args.source, "template": args.template, "brand": args.brand, "slides": args.slides,
-                "text": Path(args.text_file).read_text(encoding="utf-8") if args.text_file else None,
+                "text": Path(args.text_file).read_text(encoding="utf-8-sig") if args.text_file else None,
                 "workspace": args.workspace, "path": args.path}
     data = {k: v for k, v in data.items() if v not in (None, "")}
     out = ctx.runs.start(kind, data, force=args.force, options={"model": args.model} if args.model else {})

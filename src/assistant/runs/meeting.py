@@ -67,6 +67,7 @@ def meeting_id_of(transcript: str) -> str:
 
 def parse_transcript(transcript: str, user_name: str = "", aliases: list[str] = ()) -> tuple[list[dict], list[str]]:
     utterances: list[dict] = []
+    transcript = transcript.lstrip("\ufeff")          # a byte-order mark (Notepad, PowerShell 5.1) is not text
     for raw in transcript.splitlines():
         m = _LINE.match(raw)
         if m and m.group("speaker") not in NOT_SPEAKERS:

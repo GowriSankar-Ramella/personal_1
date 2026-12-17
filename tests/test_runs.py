@@ -383,3 +383,8 @@ def test_two_variants_of_a_run_are_compared_side_by_side(ctx):
     report = ctx.runs.compare(a["id"], b["id"])
     assert report["b"]["options"]["model"] == "fake-small"
     assert report["a"]["cost_usd"] > report["b"]["cost_usd"] > 0          # same work, cheaper model
+
+
+def test_a_byte_order_mark_does_not_hide_the_first_speaker():
+    utterances, people = meetings.parse_transcript("﻿Lena Fischer: I'll send it.\nOmar Haddad: ok")
+    assert [u["speaker"] for u in utterances] == ["Lena Fischer", "Omar Haddad"]
